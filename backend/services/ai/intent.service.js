@@ -6,7 +6,7 @@ const intentSchema = {
   properties: {
     intent: {
       type: "STRING",
-      description: "The primary intent of the user. Choose from: COUNT_HAMLETS, COUNT_TASKS, COUNT_REPORTS, COUNT_PENDING_REPORTS, GET_VALIDATION_RESULT, GET_POPULATION, GET_POOR_HOUSEHOLDS, GET_LARGEST_HAMLET, GENERAL_RAG, OTHER",
+      description: "The primary intent of the user. Choose from: COUNT_HAMLETS, COUNT_TASKS, COUNT_REPORTS, COUNT_PENDING_REPORTS, GET_VALIDATION_RESULT, GET_POPULATION, GET_POOR_HOUSEHOLDS, GET_LARGEST_HAMLET, READ_REPORT_HISTORY, GENERAL_RAG, OTHER",
     },
     confidence: {
       type: "NUMBER",
@@ -28,6 +28,7 @@ async function detectIntent(query) {
 - COUNT_REPORTS: Hỏi về số lượng báo cáo, báo cáo đã hoàn thành
 - COUNT_PENDING_REPORTS: Hỏi về số lượng báo cáo chưa nộp, chưa nộp báo cáo
 - GET_VALIDATION_RESULT: Hỏi về kết quả kiểm tra dữ liệu, tại sao thôn bị cảnh báo/lỗi, kết quả AI Validation của nhiệm vụ, các lỗi thường gặp trong báo cáo.
+- READ_REPORT_HISTORY: Hỏi về báo cáo tổng hợp, đọc báo cáo, tóm tắt báo cáo đã tạo, "Báo cáo tháng 6 nói gì?"
 - GET_POPULATION: Hỏi về dân số, tổng dân số
 - GET_POOR_HOUSEHOLDS: Hỏi về hộ nghèo, số hộ nghèo, top thôn nhiều hộ nghèo
 - GET_LARGEST_HAMLET: Hỏi về thôn lớn nhất, thôn đông dân nhất

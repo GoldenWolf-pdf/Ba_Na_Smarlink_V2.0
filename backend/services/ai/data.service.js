@@ -69,6 +69,18 @@ async function getValidationResult() {
   };
 }
 
+async function readReportHistory() {
+  const latestReport = await prisma.reportHistory.findFirst({
+    orderBy: { createdAt: 'desc' }
+  });
+  if (!latestReport) return { message: "Chưa có báo cáo tổng hợp nào được tạo." };
+  return { 
+    title: latestReport.title,
+    summary: latestReport.summary,
+    type: latestReport.type
+  };
+}
+
 async function executeQuery(intent) {
   switch (intent) {
     case 'COUNT_HAMLETS': return countHamlets();
@@ -79,6 +91,7 @@ async function executeQuery(intent) {
     case 'GET_POOR_HOUSEHOLDS': return getPoorHouseholds();
     case 'GET_LARGEST_HAMLET': return getLargestHamlet();
     case 'GET_VALIDATION_RESULT': return getValidationResult();
+    case 'READ_REPORT_HISTORY': return readReportHistory();
     default: return null;
   }
 }

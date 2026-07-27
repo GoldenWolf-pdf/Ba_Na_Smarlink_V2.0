@@ -18,6 +18,9 @@ function formatContext(intent, data) {
 - Lỗi: ${data.errorCount} báo cáo
 Nhận xét tổng quan của AI: ${data.aiSummary || 'Không có nhận xét.'}
 Chi tiết lỗi/cảnh báo: ${JSON.stringify(data.details.filter(d => d.status !== 'VALID').slice(0, 5))}`;
+    case 'READ_REPORT_HISTORY':
+      if (data.message) return data.message;
+      return `Báo cáo mới nhất: "${data.title}" (Kỳ báo cáo: ${data.type}). Tóm tắt: ${data.summary || 'Không có tóm tắt.'}`;
     case 'GET_POPULATION':
     case 'GET_POOR_HOUSEHOLDS':
     case 'GET_LARGEST_HAMLET':

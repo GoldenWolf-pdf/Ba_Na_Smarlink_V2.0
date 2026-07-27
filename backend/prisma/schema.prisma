@@ -36,6 +36,7 @@ model User {
   chatMessages       ChatMessage[]
   chatSessions       ChatSession[]
   notifications      Notification[]
+  reportHistories    ReportHistory[]
   reportSubmissions  ReportSubmission[] @relation("ReportSubmissionSubmittedBy")
   createdReportTasks ReportTask[]       @relation("ReportTaskCreatedBy")
   hamlet             Hamlet?            @relation(fields: [hamletId], references: [id], onDelete: Restrict)
@@ -368,4 +369,19 @@ enum RiskLevel {
   MEDIUM
   HIGH
   CRITICAL
+}
+
+model ReportHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  title      String
+  type       String
+  createdBy  String   @map("created_by") @db.Uuid
+  storageKey String?  @map("storage_key")
+  summary    String?
+  reportData Json?    @map("report_data")
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User     @relation(fields: [createdBy], references: [id])
+
+  @@index([createdBy], map: "idx_report_histories_created_by")
+  @@map("report_histories")
 }

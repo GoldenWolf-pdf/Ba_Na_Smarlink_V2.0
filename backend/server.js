@@ -12,6 +12,7 @@ const reportRoutes = require('./module/reportssubmission/reportRoutes');
 const notificationRoutes = require('./module/notification/notificationRoutes');
 const chatRoutes = require('./module/AI/chat/chatRoutes');
 const validationRoutes = require('./module/AI/validation/validationRoutes');
+const summaryRoutes = require('./module/AI/summary/summaryRoutes');
 const storageService = require('./services/storage.service');
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -81,6 +82,9 @@ app.use('/api/ai/chat', chatRoutes);
 
 // AI Validation routes
 app.use('/api/ai/validation', validationRoutes);
+
+// AI Summary routes
+app.use('/api/ai/summary', summaryRoutes);
 
 // Serve local marked.js from node_modules
 app.get('/js/marked.js', (req, res) => {
