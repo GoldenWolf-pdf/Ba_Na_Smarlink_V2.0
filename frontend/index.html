@@ -1,143 +1,29 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
+
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RAG Chatbot - Tra cứu Excel & PDF</title>
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Stylesheets -->
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BANASMARTLINK-SAMPLE</title>
+  <meta name="description"
+    content="This web application offers intuitive UI/UX design tools for designers and developers, streamlining the creation of visually appealing websites." />
+  <meta name="robots" content="noindex, nofollow" />
+  <style>
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    #root {
+      height: 100%;
+    }
+  </style>
 </head>
+
 <body>
-  <div class="app-container">
-    
-    <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="logo">
-          <i data-lucide="bot" class="logo-icon"></i>
-          <span>Gemini RAG</span>
-        </div>
-        <span class="badge">V1.0</span>
-      </div>
-
-      <!-- Upload Section -->
-      <section class="sidebar-section">
-        <h3><i data-lucide="upload-cloud"></i> Nạp Tài Liệu</h3>
-        <div class="upload-card">
-          <form id="upload-form">
-            <label for="file-input" class="drag-area" id="drag-area">
-              <i data-lucide="file-text" class="upload-icon"></i>
-              <span class="upload-title">Chọn tài liệu cần nạp</span>
-              <span class="upload-subtitle">Hỗ trợ Excel (.xlsx, .xls) và PDF (.pdf)</span>
-              <input type="file" id="file-input" accept=".xlsx,.xls,.pdf" hidden>
-            </label>
-            <div id="file-selected" class="file-selected hidden">
-              <i data-lucide="file" class="selected-icon"></i>
-              <span id="file-name-display" class="file-name">filename.pdf</span>
-              <button type="button" id="remove-file-btn" class="icon-btn-danger"><i data-lucide="x"></i></button>
-            </div>
-            <button type="submit" id="ingest-btn" class="btn btn-primary btn-block" disabled>
-              <i data-lucide="zap"></i> Nạp Vào Hệ Thống
-            </button>
-          </form>
-          
-          <!-- Progress & Ingestion Status -->
-          <div id="ingest-status" class="status-container hidden">
-            <div class="spinner"></div>
-            <span id="status-text">Đang xử lý tài liệu...</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Active Files / Management -->
-      <section class="sidebar-section files-section">
-        <div class="section-title-row">
-          <h3><i data-lucide="files"></i> Tài Liệu Đã Nạp</h3>
-          <span class="file-count-badge" id="file-count">0</span>
-        </div>
-        <div class="file-list-container">
-          <ul id="file-list" class="file-list">
-            <li class="empty-list-text">Chưa có tài liệu nào</li>
-          </ul>
-        </div>
-        
-        <button id="reset-btn" class="btn btn-danger btn-block">
-          <i data-lucide="trash-2"></i> Xóa Toàn Bộ Dữ Liệu
-        </button>
-      </section>
-    </aside>
-
-    <!-- Main Content Area -->
-    <main class="main-content">
-      
-      <!-- Top Nav -->
-      <header class="top-nav">
-        <div class="header-info">
-          <h1>Hệ Thống Trợ Lý Tra Cứu Thông Tin (RAG)</h1>
-          <p>Hỏi đáp dựa trên dữ liệu Excel & PDF sử dụng Google Gemini</p>
-        </div>
-        <div class="status-indicator">
-          <span class="indicator-dot online"></span>
-          <span>Sẵn sàng</span>
-        </div>
-      </header>
-
-      <!-- Chat Tab Content -->
-      <section class="chat-container">
-        <!-- Messages Area -->
-        <div class="messages-wrapper" id="messages-wrapper">
-          <div class="message system-msg">
-            <div class="msg-avatar"><i data-lucide="bot"></i></div>
-            <div class="msg-bubble">
-              <p>Xin chào! Mình là chatbot RAG được phát triển bằng Node.js và Google Gemini.</p>
-              <p>Bạn hãy <strong>nạp file Excel hoặc PDF</strong> ở góc bên trái, sau đó đặt câu hỏi cho mình. Mình sẽ chỉ trả lời dựa trên nội dung tài liệu bạn cung cấp!</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Chat Input Form -->
-        <div class="chat-input-area">
-          <form id="chat-form">
-            <input type="text" id="query-input" placeholder="Nhập câu hỏi của bạn tại đây..." autocomplete="off" required>
-            <button type="submit" id="send-btn" class="btn btn-primary circle-btn">
-              <i data-lucide="send"></i>
-            </button>
-          </form>
-        </div>
-      </section>
-
-      <!-- Chunks / Database Inspector Section -->
-      <section class="inspector-section">
-        <div class="inspector-header">
-          <h2><i data-lucide="database"></i> Kho Dữ Liệu Đã Lưu (Vector Chunks)</h2>
-          <div class="filter-controls">
-            <label for="file-filter"><i data-lucide="filter"></i> Lọc theo file:</label>
-            <select id="file-filter" class="filter-select">
-              <option value="">-- Tất cả tài liệu --</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="chunks-grid-container">
-          <div id="chunks-grid" class="chunks-grid">
-            <!-- Dynamic Chunks -->
-            <div class="no-chunks-message">Chưa có dữ liệu chunk nào được lưu trong Vector Store.</div>
-          </div>
-        </div>
-      </section>
-    </main>
-
-  </div>
-
-  <!-- Marked Markdown Parser -->
-  <script src="/js/marked.js"></script>
-  <!-- Frontend Javascript -->
-  <script src="app.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
+
 </html>

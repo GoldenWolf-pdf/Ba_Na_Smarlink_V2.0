@@ -1,0 +1,371 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "binary"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id                 String             @id @default(uuid()) @db.Uuid
+  roleId             String             @map("role_id") @db.Uuid
+  villageId          String?            @map("village_id") @db.Uuid
+  hamletId           String?            @map("hamlet_id") @db.Uuid
+  fullName           String             @map("full_name")
+  email              String             @unique
+  passwordHash       String             @map("password_hash")
+  status             UserStatus
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  deletedAt          DateTime?          @map("deleted_at")
+  activityLogs       ActivityLog[]
+  chatMessages       ChatMessage[]
+  chatSessions       ChatSession[]
+  notifications      Notification[]
+  reportSubmissions  ReportSubmission[] @relation("ReportSubmissionSubmittedBy")
+  createdReportTasks ReportTask[]       @relation("ReportTaskCreatedBy")
+  hamlet             Hamlet?            @relation(fields: [hamletId], references: [id], onDelete: Restrict)
+  role               Role               @relation(fields: [roleId], references: [id])
+  village            Village?           @relation(fields: [villageId], references: [id], onDelete: Restrict)
+
+  @@index([roleId], map: "idx_users_role_id")
+  @@index([villageId], map: "idx_users_village_id")
+  @@index([hamletId], map: "idx_users_hamlet_id")
+  @@index([status], map: "idx_users_status")
+  @@map("users")
+}
+
+model Village {
+  id          String       @id @default(uuid()) @db.Uuid
+  code        String       @unique
+  name        String
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  hamlets     Hamlet[]
+  reportTasks ReportTask[]
+  users       User[]
+
+  @@map("villages")
+}
+
+model Hamlet {
+  id                String             @id @default(uuid()) @db.Uuid
+  villageId         String             @map("village_id") @db.Uuid
+  code              String
+  name              String
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  village           Village            @relation(fields: [villageId], references: [id])
+  reportSubmissions ReportSubmission[]
+  assignedTasks     ReportTask[]
+  users             User[]
+
+  @@unique([villageId, code], map: "uk_hamlets_village_id_code")
+  @@index([villageId], map: "idx_hamlets_village_id")
+  @@map("hamlets")
+}
+
+model ReportTask {
+  id                String             @id @default(uuid()) @db.Uuid
+  villageId         String             @map("village_id") @db.Uuid
+  createdBy         String             @map("created_by") @db.Uuid
+  title             String
+  description       String?
+  dueDate           DateTime           @map("due_date")
+  status            ReportTaskStatus
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  deletedAt         DateTime?          @map("deleted_at")
+  aiReport          AIReport?
+  attachments       Attachment[]
+  notifications     Notification[]
+  reportSubmissions ReportSubmission[]
+  taskValidations   TaskValidation[]
+  assignedHamlets   Hamlet[]
+  createdByUser     User               @relation("ReportTaskCreatedBy", fields: [createdBy], references: [id])
+  village           Village            @relation(fields: [villageId], references: [id])
+
+  @@index([villageId], map: "idx_report_tasks_village_id")
+  @@index([createdBy], map: "idx_report_tasks_created_by")
+  @@index([dueDate], map: "idx_report_tasks_due_date")
+  @@index([status], map: "idx_report_tasks_status")
+  @@map("report_tasks")
+}
+
+model ReportSubmission {
+  id            String                 @id @default(uuid()) @db.Uuid
+  reportTaskId  String                 @map("report_task_id") @db.Uuid
+  hamletId      String                 @map("hamlet_id") @db.Uuid
+  submittedBy   String                 @map("submitted_by") @db.Uuid
+  status        ReportSubmissionStatus
+  submittedAt   DateTime?              @map("submitted_at")
+  createdAt     DateTime               @default(now()) @map("created_at")
+  updatedAt     DateTime               @updatedAt @map("updated_at")
+  deletedAt     DateTime?              @map("deleted_at")
+  aiAnalysis    AIAnalysis?
+  aiValidation  AIValidation?
+  attachments   Attachment[]
+  hamlet        Hamlet                 @relation(fields: [hamletId], references: [id])
+  reportTask    ReportTask             @relation(fields: [reportTaskId], references: [id], onDelete: Cascade)
+  submittedUser User                   @relation("ReportSubmissionSubmittedBy", fields: [submittedBy], references: [id])
+
+  @@unique([reportTaskId, hamletId], map: "uk_report_submissions_report_task_id_hamlet_id")
+  @@index([reportTaskId], map: "idx_report_submissions_report_task_id")
+  @@index([hamletId], map: "idx_report_submissions_hamlet_id")
+  @@index([submittedBy], map: "idx_report_submissions_submitted_by")
+  @@index([status], map: "idx_report_submissions_status")
+  @@index([submittedAt], map: "idx_report_submissions_submitted_at")
+  @@map("report_submissions")
+}
+
+model Attachment {
+  id                 String            @id @default(uuid()) @db.Uuid
+  reportSubmissionId String?           @map("report_submission_id") @db.Uuid
+  reportTaskId       String?           @map("report_task_id") @db.Uuid
+  fileName           String            @map("file_name")
+  storageKey         String            @unique @map("storage_key")
+  mimeType           String            @map("mime_type")
+  fileSize           Int               @map("file_size")
+  checksum           String
+  uploadedAt         DateTime          @default(now()) @map("uploaded_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+  deletedAt          DateTime?         @map("deleted_at")
+  reportSubmission   ReportSubmission? @relation(fields: [reportSubmissionId], references: [id], onDelete: Cascade)
+  reportTask         ReportTask?       @relation(fields: [reportTaskId], references: [id], onDelete: Cascade)
+
+  @@index([reportSubmissionId], map: "idx_attachments_report_submission_id")
+  @@index([checksum], map: "idx_attachments_checksum")
+  @@map("attachments")
+}
+
+model AIValidation {
+  id                 String           @id @default(uuid()) @db.Uuid
+  reportSubmissionId String           @unique @map("report_submission_id") @db.Uuid
+  validationStatus   ValidationStatus @map("validation_status")
+  score              Int?
+  errorCount         Int              @map("error_count")
+  warningCount       Int              @map("warning_count")
+  summary            String?
+  validatedAt        DateTime         @default(now()) @map("validated_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+  reportSubmission   ReportSubmission @relation(fields: [reportSubmissionId], references: [id], onDelete: Cascade)
+
+  @@map("ai_validations")
+}
+
+model AIAnalysis {
+  id                 String           @id @default(uuid()) @db.Uuid
+  reportSubmissionId String           @unique @map("report_submission_id") @db.Uuid
+  analysisJson       Json             @map("analysis_json")
+  riskLevel          RiskLevel?       @map("risk_level")
+  insightSummary     String?          @map("insight_summary")
+  modelName          String?          @map("model_name")
+  analyzedAt         DateTime         @default(now()) @map("analyzed_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+  reportSubmission   ReportSubmission @relation(fields: [reportSubmissionId], references: [id], onDelete: Cascade)
+
+  @@map("ai_analyses")
+}
+
+model AIReport {
+  id           String       @id @default(uuid()) @db.Uuid
+  reportTaskId String       @unique @map("report_task_id") @db.Uuid
+  reportFormat ReportFormat @map("report_format")
+  version      Int
+  storageKey   String       @map("storage_key")
+  fileName     String       @map("file_name")
+  generatedAt  DateTime     @default(now()) @map("generated_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  reportTask   ReportTask   @relation(fields: [reportTaskId], references: [id], onDelete: Cascade)
+
+  @@map("ai_reports")
+}
+
+model Notification {
+  id           String              @id @default(uuid()) @db.Uuid
+  userId       String              @map("user_id") @db.Uuid
+  reportTaskId String?             @map("report_task_id") @db.Uuid
+  type         String
+  channel      NotificationChannel
+  title        String
+  content      String
+  readAt       DateTime?           @map("read_at")
+  sentAt       DateTime?           @map("sent_at")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  deletedAt    DateTime?           @map("deleted_at")
+  reportTask   ReportTask?         @relation(fields: [reportTaskId], references: [id])
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_notifications_user_id")
+  @@index([reportTaskId], map: "idx_notifications_report_task_id")
+  @@map("notifications")
+}
+
+model ChatSession {
+  id            String            @id @default(uuid()) @db.Uuid
+  userId        String            @map("user_id") @db.Uuid
+  title         String?
+  status        ChatSessionStatus
+  lastMessageAt DateTime?         @map("last_message_at")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+  deletedAt     DateTime?         @map("deleted_at")
+  chatMessages  ChatMessage[]
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_chat_sessions_user_id")
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id            String      @id @default(uuid()) @db.Uuid
+  chatSessionId String      @map("chat_session_id") @db.Uuid
+  senderUserId  String?     @map("sender_user_id") @db.Uuid
+  senderType    SenderType  @map("sender_type")
+  content       String
+  contentType   String      @map("content_type")
+  tokenUsage    Int?        @map("token_usage")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  chatSession   ChatSession @relation(fields: [chatSessionId], references: [id], onDelete: Cascade)
+  senderUser    User?       @relation(fields: [senderUserId], references: [id])
+
+  @@index([chatSessionId], map: "idx_chat_messages_chat_session_id")
+  @@index([senderUserId], map: "idx_chat_messages_sender_user_id")
+  @@map("chat_messages")
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String
+  entityName String   @map("entity_name")
+  entityId   String?  @map("entity_id") @db.Uuid
+  beforeData Json?    @map("before_data")
+  afterData  Json?    @map("after_data")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId], map: "idx_activity_logs_user_id")
+  @@index([createdAt], map: "idx_activity_logs_created_at")
+  @@map("activity_logs")
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+  PENDING
+}
+
+model TaskValidation {
+  id                  String             @id @default(uuid()) @db.Uuid
+  reportTaskId        String             @map("report_task_id") @db.Uuid
+  totalReports        Int                @map("total_reports")
+  validCount          Int                @map("valid_count")
+  warningCount        Int                @map("warning_count")
+  errorCount          Int                @map("error_count")
+  aiSummary           String?            @map("ai_summary")
+  crossReportWarnings Json?              @map("cross_report_warnings")
+  validatedAt         DateTime           @default(now()) @map("validated_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+  reportTask          ReportTask         @relation(fields: [reportTaskId], references: [id], onDelete: Cascade)
+  details             ValidationDetail[]
+
+  @@index([reportTaskId], map: "idx_task_validations_report_task_id")
+  @@map("task_validations")
+}
+
+model ValidationDetail {
+  id                 String           @id @default(uuid()) @db.Uuid
+  taskValidationId   String           @map("task_validation_id") @db.Uuid
+  reportSubmissionId String           @map("report_submission_id") @db.Uuid
+  hamletName         String           @map("hamlet_name")
+  status             ValidationStatus
+  score              Int?
+  errors             Json?
+  warnings           Json?
+  details            Json?
+  taskValidation     TaskValidation   @relation(fields: [taskValidationId], references: [id], onDelete: Cascade)
+
+  @@index([taskValidationId], map: "idx_validation_details_task_validation_id")
+  @@map("validation_details")
+}
+
+enum ReportTaskStatus {
+  DRAFT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  OVERDUE
+}
+
+enum ReportSubmissionStatus {
+  DRAFT
+  SUBMITTED
+  NEEDS_REVISION
+  VALID
+  OVERDUE
+}
+
+enum ValidationStatus {
+  PENDING
+  VALID
+  INVALID
+  WARNING
+}
+
+enum AnalysisStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ReportFormat {
+  PDF
+  DOCX
+  XLSX
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  ZALO
+}
+
+enum ChatSessionStatus {
+  ACTIVE
+  CLOSED
+  ARCHIVED
+}
+
+enum SenderType {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
