@@ -40,7 +40,7 @@ export function ProgressTracking({ onNavigate }: ProgressTrackingProps) {
     const fetchProgress = async () => {
       try {
         const token = localStorage.getItem("access_token");
-        const res = await fetch("/api/progress/board", {
+        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/progress/board`, {
           headers: {
             "Authorization": `Bearer ${token}`
           }

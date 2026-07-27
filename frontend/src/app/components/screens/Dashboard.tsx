@@ -63,7 +63,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     setLoading(true);
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch("/api/dashboard", {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/dashboard`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {

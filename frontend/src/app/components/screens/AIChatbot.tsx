@@ -46,7 +46,7 @@ export function AIChatbot() {
 
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch("/api/ai/chat/message", {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/chat/message`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

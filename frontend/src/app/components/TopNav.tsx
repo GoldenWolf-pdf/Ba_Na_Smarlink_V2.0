@@ -93,7 +93,7 @@ export function TopNav({ onNavigate, userRole, onLogout }: TopNavProps) {
     const fetchUnreadCount = async () => {
       try {
         const token = localStorage.getItem("access_token");
-        const res = await fetch('/api/notifications/unread-count', {
+        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/unread-count`, {
           headers: { "Authorization": `Bearer ${token}` }
         });
         if (res.ok) {

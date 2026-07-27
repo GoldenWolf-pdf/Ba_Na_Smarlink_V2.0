@@ -162,7 +162,7 @@ export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
     const fetchSubmission = async () => {
       try {
         const token = localStorage.getItem("access_token");
-        const res = await fetch(`/api/reports/submissions/${taskId}`, {
+        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/reports/submissions/${taskId}`, {
           headers: { "Authorization": `Bearer ${token}` }
         });
         if (res.ok) {
@@ -219,7 +219,7 @@ export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
     if (!taskId) return;
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`/api/reports/submissions/${taskId}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/reports/submissions/${taskId}`, {
         method: "PUT",
         headers: {
           "Authorization": `Bearer ${token}`,
@@ -237,7 +237,7 @@ export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
         } else {
           // Refresh dữ liệu từ API sau khi lưu nháp
           try {
-            const freshRes = await fetch(`/api/reports/submissions/${taskId}`, {
+            const freshRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/reports/submissions/${taskId}`, {
               headers: { "Authorization": `Bearer ${token}` }
             });
             if (freshRes.ok) {
@@ -663,7 +663,7 @@ export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
                 formData.append("file", file);
                 
                 try {
-                  const res = await fetch(`/api/reports/submissions/${taskId}/attachments`, {
+                  const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/reports/submissions/${taskId}/attachments`, {
                     method: 'POST',
                     headers: { "Authorization": `Bearer ${token}` },
                     body: formData
@@ -706,7 +706,7 @@ export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
                       if (!file.id) return;
                       const token = localStorage.getItem("access_token");
                       try {
-                        const res = await fetch(`/api/reports/submissions/${taskId}/attachments/${file.id}`, {
+                        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/reports/submissions/${taskId}/attachments/${file.id}`, {
                           method: 'DELETE',
                           headers: { "Authorization": `Bearer ${token}` }
                         });

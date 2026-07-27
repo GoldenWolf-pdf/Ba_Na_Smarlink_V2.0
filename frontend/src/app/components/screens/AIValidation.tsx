@@ -47,7 +47,7 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
     setLoadingTasks(true);
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch('http://localhost:3000/api/ai/validation/tasks', {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/validation/tasks`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -87,7 +87,7 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
         }
       }, 1000);
 
-      const res = await fetch('http://localhost:3000/api/ai/validation', {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/validation`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

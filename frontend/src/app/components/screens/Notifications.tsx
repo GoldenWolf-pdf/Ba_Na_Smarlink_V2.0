@@ -32,7 +32,7 @@ export function Notifications({ userRole = "official" }: NotificationsProps) {
   const fetchNotifications = async () => {
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch('/api/notifications', {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications`, {
         headers: { "Authorization": `Bearer ${token}` }
       });
       if (res.ok) {
@@ -58,7 +58,7 @@ export function Notifications({ userRole = "official" }: NotificationsProps) {
     if (!canMarkRead) return;
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`/api/notifications/${id}/read`, {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/${id}/read`, {
         method: "PUT",
         headers: { "Authorization": `Bearer ${token}` }
       });
@@ -74,7 +74,7 @@ export function Notifications({ userRole = "official" }: NotificationsProps) {
     if (!canMarkRead || unreadCount === 0) return;
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`/api/notifications/read-all`, {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/read-all`, {
         method: "PUT",
         headers: { "Authorization": `Bearer ${token}` }
       });

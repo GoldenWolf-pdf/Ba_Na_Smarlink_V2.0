@@ -16,7 +16,7 @@ export function ReportGenerator() {
     setLoading(true);
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch('/api/ai/summary/generate', {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/summary/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -47,7 +47,7 @@ export function ReportGenerator() {
     setExporting(format);
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch('/api/ai/summary/export', {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/summary/export`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

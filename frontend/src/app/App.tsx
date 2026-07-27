@@ -53,7 +53,7 @@ export default function App() {
   useEffect(() => {
     const token = localStorage.getItem("access_token");
     if (token) {
-      fetch("/api/auth/me", {
+      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/auth/me`, {
         headers: { "Authorization": `Bearer ${token}` }
       })
       .then(res => res.json())
@@ -88,7 +88,7 @@ export default function App() {
     setCurrentScreen("login");
     setUserRole("official");
     // Call backend logout
-    fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    fetch(`${import.meta.env.VITE_API_BASE_URL}/api/auth/logout`, { method: "POST" }).catch(() => {});
   };
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);

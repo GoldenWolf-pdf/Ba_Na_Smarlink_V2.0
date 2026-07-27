@@ -68,7 +68,7 @@ export function TaskManagement({ onNavigate, userRole = "official" }: TaskManage
   const fetchTasks = async () => {
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch("/api/report-tasks", {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/report-tasks`, {
         headers: { "Authorization": `Bearer ${token}` }
       });
       if (res.ok) {
@@ -87,7 +87,7 @@ export function TaskManagement({ onNavigate, userRole = "official" }: TaskManage
   const handleDelete = async (id: string) => {
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`/api/report-tasks/${id}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/report-tasks/${id}`, {
         method: "DELETE",
         headers: { "Authorization": `Bearer ${token}` }
       });
