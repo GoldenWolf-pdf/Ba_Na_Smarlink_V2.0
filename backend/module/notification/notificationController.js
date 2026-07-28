@@ -30,10 +30,6 @@ const markAsRead = async (req, res) => {
     const userId = req.user.id;
     const roleCode = req.user.role.code;
     
-    if (roleCode === 'CITIZEN' || roleCode === 'VIEWER') {
-      return res.status(403).json({ error: 'Viewers cannot mark notifications as read.' });
-    }
-    
     await notificationService.markAsRead(id, userId, roleCode);
     res.json({ success: true });
   } catch (error) {
@@ -46,10 +42,6 @@ const markAllAsRead = async (req, res) => {
   try {
     const userId = req.user.id;
     const roleCode = req.user.role.code;
-    
-    if (roleCode === 'CITIZEN' || roleCode === 'VIEWER') {
-      return res.status(403).json({ error: 'Viewers cannot mark notifications as read.' });
-    }
     
     await notificationService.markAllAsRead(userId, roleCode);
     res.json({ success: true });

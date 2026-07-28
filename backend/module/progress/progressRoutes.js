@@ -9,7 +9,7 @@ router.use(authenticate);
 // View progress board
 router.get(
   '/board', 
-  authorize('ADMIN', 'VILLAGE_LEADER', 'HAMLET_LEADER', 'VIEWER'), 
+  authorize('ADMIN', 'COMMUNE_OFFICER', 'HAMLET_OFFICER'), 
   progressController.getProgressBoard
 );
 

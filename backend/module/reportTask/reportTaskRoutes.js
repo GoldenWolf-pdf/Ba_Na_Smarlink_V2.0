@@ -14,53 +14,53 @@ router.use(authenticate);
 // View routes
 router.get(
   '/', 
-  authorize('ADMIN', 'VILLAGE_LEADER', 'HAMLET_LEADER', 'VIEWER'), 
+  authorize('ADMIN', 'COMMUNE_OFFICER', 'HAMLET_OFFICER'), 
   reportTaskController.getAllTasks
 );
 
 router.get(
   '/hamlets',
-  authorize('ADMIN', 'VILLAGE_LEADER', 'HAMLET_LEADER'),
+  authorize('ADMIN', 'COMMUNE_OFFICER', 'HAMLET_OFFICER'),
   reportTaskController.getHamlets
 );
 
 
 router.get(
   '/:id', 
-  authorize('ADMIN', 'VILLAGE_LEADER', 'HAMLET_LEADER', 'VIEWER'), 
+  authorize('ADMIN', 'COMMUNE_OFFICER', 'HAMLET_OFFICER'), 
   reportTaskController.getTaskById
 );
 
 // Manage routes (Create, Update, Delete)
 router.post(
   '/', 
-  authorize('ADMIN', 'VILLAGE_LEADER'), 
+  authorize('ADMIN', 'COMMUNE_OFFICER'), 
   reportTaskController.createTask
 );
 
 router.put(
   '/:id', 
-  authorize('ADMIN', 'VILLAGE_LEADER'), 
+  authorize('ADMIN', 'COMMUNE_OFFICER'), 
   reportTaskController.updateTask
 );
 
 router.delete(
   '/:id', 
-  authorize('ADMIN', 'VILLAGE_LEADER'), 
+  authorize('ADMIN', 'COMMUNE_OFFICER'), 
   reportTaskController.deleteTask
 );
 
 // Attachment routes
 router.post(
   '/:id/attachments',
-  authorize('ADMIN', 'VILLAGE_LEADER'),
+  authorize('ADMIN', 'COMMUNE_OFFICER'),
   upload.single('file'),
   reportTaskController.uploadAttachment
 );
 
 router.delete(
   '/:id/attachments/:attachmentId',
-  authorize('ADMIN', 'VILLAGE_LEADER'),
+  authorize('ADMIN', 'COMMUNE_OFFICER'),
   reportTaskController.deleteAttachment
 );
 

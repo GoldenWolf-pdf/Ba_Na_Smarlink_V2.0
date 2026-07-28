@@ -2,7 +2,7 @@ const { handleChat } = require('../../../services/ai/chat.service');
 
 async function sendMessage(req, res) {
   try {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     const { message, sessionId } = req.body;
 
     if (!userId) {

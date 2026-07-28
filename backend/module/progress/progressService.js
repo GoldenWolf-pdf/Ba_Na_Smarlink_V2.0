@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../../config/prisma');
 
 function formatDateStr(date) {
   if (!date) return '';
@@ -23,9 +22,9 @@ exports.getProgressBoard = async (user) => {
   const whereTask = {};
   
   // Filter task by user's village if applicable
-  if (user.role.code === 'HAMLET_LEADER' && user.villageId) {
+  if (user.role.code === 'HAMLET_OFFICER' && user.villageId) {
      whereTask.villageId = user.villageId;
-  } else if (user.role.code === 'VILLAGE_LEADER' && user.villageId) {
+  } else if (user.role.code === 'COMMUNE_OFFICER' && user.villageId) {
      whereTask.villageId = user.villageId;
   }
   
@@ -58,7 +57,7 @@ exports.getProgressBoard = async (user) => {
 
     hamlets.forEach(hamlet => {
       // If user is HAMLET_LEADER, only show their own hamlet
-      if (user.role.code === 'HAMLET_LEADER' && user.hamletId !== hamlet.id) {
+      if (user.role.code === 'HAMLET_OFFICER' && user.hamletId !== hamlet.id) {
         return;
       }
 

@@ -62,6 +62,12 @@ app.get('/api/health', (req, res) => {
 // Authentication routes
 app.use('/api/auth', authRoutes);
 
+// User routes
+app.use('/api/users', require('./module/user/userRoutes'));
+
+// Activity Log routes
+app.use('/api/activity-logs', require('./module/activityLog/activityLogRoutes'));
+
 // Report Task routes
 app.use('/api/report-tasks', reportTaskRoutes);
 

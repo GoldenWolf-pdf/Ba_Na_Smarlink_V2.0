@@ -37,14 +37,16 @@ interface DashboardProps {
   onNavigate: (screen: Screen) => void;
 }
 
-const activities = [
-  { time: "09:30", user: "Thôn 2", action: "Đã nộp báo cáo dân số tháng 6", type: "success" },
-  { time: "09:15", user: "AI System", action: "Phát hiện 2 báo cáo bất thường cần kiểm tra", type: "warning" },
-  { time: "08:50", user: "Thôn 7", action: "Tải xuống mẫu báo cáo Q2/2026", type: "info" },
-  { time: "08:30", user: "Admin", action: "Tạo nhiệm vụ mới: Thống kê hộ nghèo Q2", type: "info" },
-  { time: "08:00", user: "Thôn 4", action: "Chưa nộp báo cáo - Hạn chót hôm nay", type: "danger" },
-];
-
+interface ActivityLog {
+  id: number;
+  action: string;
+  entityName: string;
+  createdAt: string;
+  user: {
+    fullName: string;
+    role: { code: string; name: string };
+  };
+}
 export function Dashboard({ onNavigate }: DashboardProps) {
   const [data, setData] = useState({
     kpis: {
@@ -56,8 +58,8 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     submissionData: [] as any[],
     trendData: [] as any[],
   });
-
   const [loading, setLoading] = useState(true);
+  const [activities, setActivities] = useState<ActivityLog[]>([]);
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -77,8 +79,24 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     }
   };
 
+  const fetchActivities = async () => {
+    try {
+      const token = localStorage.getItem("access_token");
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/activity-logs`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setActivities(data);
+      }
+    } catch (error) {
+      console.error("Lỗi lấy lịch sử hoạt động", error);
+    }
+  };
+
   useEffect(() => {
     fetchDashboardData();
+    fetchActivities();
   }, []);
 
   const kpiCards = [
@@ -371,21 +389,23 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             </button>
           </div>
           <div className="space-y-3">
-            {activities.map((activity, i) => (
-              <div key={i} className="flex items-start gap-3">
+            {activities.length === 0 ? (
+              <div className="text-center py-4 text-sm text-gray-500">Chưa có hoạt động nào</div>
+            ) : activities.map((activity, i) => {
+              // Quick logic to decide color based on action type
+              const isDanger = activity.action.includes('DELETE') || activity.action.includes('CANCEL');
+              const isSuccess = activity.action.includes('SUBMIT') || activity.action.includes('COMPLETE');
+              const color = isSuccess ? "#10B981" : isDanger ? "#EF4444" : "#EC4899";
+              
+              const dateObj = new Date(activity.createdAt);
+              const timeStr = dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+              
+              return (
+              <div key={activity.id} className="flex items-start gap-3">
                 <div className="flex flex-col items-center">
                   <div
                     className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0"
-                    style={{
-                      background:
-                        activity.type === "success"
-                          ? "#10B981"
-                          : activity.type === "warning"
-                          ? "#F59E0B"
-                          : activity.type === "danger"
-                          ? "#EF4444"
-                          : "#EC4899",
-                    }}
+                    style={{ background: color }}
                   />
                   {i < activities.length - 1 && (
                     <div className="w-px flex-1 mt-1" style={{ background: "#F3F4F6", minHeight: "16px" }} />
@@ -394,16 +414,16 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 <div className="flex-1 pb-2">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium" style={{ color: "#111827" }}>
-                      {activity.user}
+                      {activity.user.fullName}
                     </span>
                     <span className="text-xs" style={{ color: "#9CA3AF" }}>
-                      {activity.time}
+                      {timeStr}
                     </span>
                   </div>
-                  <p style={{ color: "#6B7280", fontSize: "13px" }}>{activity.action}</p>
+                  <p style={{ color: "#6B7280", fontSize: "13px" }}>{activity.action} - {activity.entityName}</p>
                 </div>
               </div>
-            ))}
+            )})}
           </div>
         </div>
       </div>

@@ -9,21 +9,21 @@ router.use(authenticate);
 // Get tasks available for validation
 router.get(
   '/tasks',
-  authorize('ADMIN', 'VILLAGE_LEADER', 'COMMUNE_STAFF'),
+  authorize('ADMIN', 'COMMUNE_OFFICER'),
   validationController.getTasksForValidation
 );
 
 // Run validation on a task
 router.post(
   '/',
-  authorize('ADMIN', 'VILLAGE_LEADER', 'COMMUNE_STAFF'),
+  authorize('ADMIN', 'COMMUNE_OFFICER'),
   validationController.validateTask
 );
 
 // Get validation result by ID
 router.get(
   '/:id',
-  authorize('ADMIN', 'VILLAGE_LEADER', 'COMMUNE_STAFF'),
+  authorize('ADMIN', 'COMMUNE_OFFICER'),
   validationController.getValidationResult
 );
 

@@ -34,15 +34,19 @@ const getHamletsByVillage = async (villageId) => {
 };
 
 const getAllTasks = async (user) => {
-  // If user is ADMIN, they can see all report tasks.
-  // If user is COMMUNE_STAFF, HAMLET_STAFF, or VIEWER, they can only see tasks for their village.
-  // Soft deleted tasks must be filtered out.
+  // ADMIN sees all tasks. COMMUNE_OFFICER/HAMLET_OFFICER see only their village tasks.
+  // HAMLET_OFFICER cannot see DRAFT tasks (only IN_PROGRESS and beyond).
   const where = { deletedAt: null };
 
   if (user.role.code !== 'ADMIN') {
     if (user.villageId) {
       where.villageId = user.villageId;
     }
+  }
+
+  // HAMLET_OFFICER should not see DRAFT tasks
+  if (user.role.code === 'HAMLET_OFFICER') {
+    where.status = { not: 'DRAFT' };
   }
 
   return await prisma.reportTask.findMany({
@@ -91,36 +95,38 @@ const createTask = async (data, assignedHamletIds, userId) => {
   });
   await logActivity(userId, 'CREATE_REPORT_TASK', task.id, null, task);
 
-  // Send Notifications to Hamlet Leaders
-  try {
-    let targetHamletIds = [];
-    if (assignedHamletIds && assignedHamletIds.length > 0) {
-      targetHamletIds = assignedHamletIds;
-    } else {
-      const hamlets = await prisma.hamlet.findMany({ where: { villageId: data.villageId }, select: { id: true } });
-      targetHamletIds = hamlets.map(h => h.id);
-    }
-
-    if (targetHamletIds.length > 0) {
-      const usersToNotify = await prisma.user.findMany({
-        where: {
-          role: { code: 'HAMLET_LEADER' },
-          hamletId: { in: targetHamletIds },
-          deletedAt: null
-        }
-      });
-
-      for (const u of usersToNotify) {
-        await createNotification({
-          userId: u.id,
-          type: 'TASK_ASSIGNED',
-          title: 'Nhiệm vụ báo cáo mới',
-          content: `Bạn được phân công nhiệm vụ: ${task.title}`
-        });
+  // Only send notifications when task is not DRAFT
+  if (data.status !== 'DRAFT') {
+    try {
+      let targetHamletIds = [];
+      if (assignedHamletIds && assignedHamletIds.length > 0) {
+        targetHamletIds = assignedHamletIds;
+      } else {
+        const hamlets = await prisma.hamlet.findMany({ where: { villageId: data.villageId }, select: { id: true } });
+        targetHamletIds = hamlets.map(h => h.id);
       }
+
+      if (targetHamletIds.length > 0) {
+        const usersToNotify = await prisma.user.findMany({
+          where: {
+            role: { code: 'HAMLET_OFFICER' },
+            hamletId: { in: targetHamletIds },
+            deletedAt: null
+          }
+        });
+
+        for (const u of usersToNotify) {
+          await createNotification({
+            userId: u.id,
+            type: 'TASK_ASSIGNED',
+            title: 'Nhiệm vụ báo cáo mới',
+            content: `Bạn được phân công nhiệm vụ: ${task.title}`
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Lỗi khi tạo thông báo giao nhiệm vụ:', error);
     }
-  } catch (error) {
-    console.error('Lỗi khi tạo thông báo giao nhiệm vụ:', error);
   }
 
   return task;

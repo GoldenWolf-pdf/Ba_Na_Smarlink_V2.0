@@ -64,8 +64,8 @@ async function authenticate(req, res, next) {
  *
  * Ví dụ:
  *   authorize('ADMIN')
- *   authorize('ADMIN', 'VILLAGE_LEADER')
- *   authorize('VILLAGE_LEADER', 'HAMLET_LEADER')
+ *   authorize('ADMIN', 'COMMUNE_OFFICER')
+ *   authorize('COMMUNE_OFFICER', 'HAMLET_OFFICER')
  */
 function authorize(...allowedRoles) {
   return (req, res, next) => {

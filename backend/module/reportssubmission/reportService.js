@@ -30,10 +30,9 @@ const logActivity = async (userId, action, entityId, beforeData, afterData) => {
 const getAvailableTasks = async (user) => {
   const where = {
     deletedAt: null,
-    // Only fetch active tasks, not cancelled ones, unless admin wants all
   };
 
-  if (user.role.code === 'HAMLET_LEADER' && user.villageId) {
+  if (user.role.code === 'HAMLET_OFFICER' && user.villageId) {
     where.villageId = user.villageId;
     where.status = { not: 'CANCELLED' };
     if (user.hamletId) {
@@ -42,7 +41,9 @@ const getAvailableTasks = async (user) => {
         { assignedHamlets: { some: { id: user.hamletId } } }
       ];
     }
-  } else if (user.role.code === 'VILLAGE_LEADER' && user.villageId) {
+    // HAMLET_OFFICER should not see DRAFT tasks
+    where.status = { notIn: ['CANCELLED', 'DRAFT'] };
+  } else if (user.role.code === 'COMMUNE_OFFICER' && user.villageId) {
     where.villageId = user.villageId;
   }
   // Admin gets all
@@ -62,8 +63,8 @@ const getAvailableTasks = async (user) => {
  * Get or create a ReportSubmission for a specific task and hamlet
  */
 const getOrCreateSubmission = async (taskId, user) => {
-  if (user.role.code !== 'HAMLET_LEADER') {
-    throw new Error('Only Hamlet Leaders can open and create submissions for their hamlet.');
+  if (user.role.code !== 'HAMLET_OFFICER') {
+    throw new Error('Only Hamlet Officers can open and create submissions for their hamlet.');
   }
   
   if (!user.hamletId) {
@@ -115,17 +116,15 @@ const getOrCreateSubmission = async (taskId, user) => {
     await logActivity(user.id, 'OPEN_SUBMISSION', submission.id, null, submission);
   }
 
-  // Load the current fields data if the attachment exists
+  // Load the current fields data from R2 (not local filesystem)
   let formData = null;
   const dataAttachment = submission.attachments.find(a => a.mimeType === 'application/json' && a.fileName === 'form_data.json');
   if (dataAttachment) {
-    const filePath = path.join(__dirname, '..', '..', dataAttachment.storageKey);
-    if (fs.existsSync(filePath)) {
-      try {
-        formData = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-      } catch (err) {
-        console.error('Error reading form data json', err);
-      }
+    try {
+      const buffer = await storageService.getFileBuffer(dataAttachment.storageKey);
+      formData = JSON.parse(buffer.toString('utf-8'));
+    } catch (err) {
+      console.error('Error reading form data from R2:', err.message);
     }
   }
 
@@ -136,8 +135,8 @@ const getOrCreateSubmission = async (taskId, user) => {
  * Save draft or submit
  */
 const saveSubmission = async (taskId, user, formData, submit) => {
-  if (user.role.code !== 'HAMLET_LEADER') {
-    throw new Error('Only Hamlet Leaders can submit.');
+  if (user.role.code !== 'HAMLET_OFFICER') {
+    throw new Error('Only Hamlet Officers can submit.');
   }
   if (!user.hamletId) {
     throw new Error('User does not have an assigned Hamlet.');
@@ -247,11 +246,11 @@ const saveSubmission = async (taskId, user, formData, submit) => {
 
   if (submit) {
     try {
-      // Find Commune Staff and Village Leader in the same village
+      // Find Commune Officers in the same village
       const usersToNotify = await prisma.user.findMany({
         where: {
           villageId: user.villageId,
-          role: { code: { in: ['COMMUNE_STAFF', 'VILLAGE_LEADER'] } },
+          role: { code: 'COMMUNE_OFFICER' },
           deletedAt: null
         }
       });
@@ -272,8 +271,8 @@ const saveSubmission = async (taskId, user, formData, submit) => {
 };
 
 const uploadAttachment = async (taskId, user, file) => {
-  if (user.role.code !== 'HAMLET_LEADER') {
-    throw new Error('Chỉ Trưởng thôn mới có thể tải lên tài liệu.');
+  if (user.role.code !== 'HAMLET_OFFICER') {
+    throw new Error('Chỉ Cán bộ thôn mới có thể tải lên tài liệu.');
   }
   
   if (!user.hamletId) {
@@ -296,21 +295,22 @@ const uploadAttachment = async (taskId, user, file) => {
     });
   }
 
-  // Calculate checksum for file
-  const fileBuffer = fs.readFileSync(file.path);
-  const checksum = crypto.createHash('md5').update(fileBuffer).digest('hex');
-
-  // Convert storage path correctly
-  const storageKey = file.path.replace(/\\/g, '/');
+  // Upload to R2 using storageService
+  const uploadResult = await storageService.uploadFile({
+    buffer: file.buffer,
+    originalname: file.originalname,
+    mimetype: file.mimetype,
+    size: file.size
+  }, `reports/${new Date().getFullYear()}/${new Date().getMonth() + 1}/submissions/${submission.id}`);
 
   const attachment = await prisma.attachment.create({
     data: {
       reportSubmissionId: submission.id,
-      fileName: file.originalname,
-      storageKey,
-      mimeType: file.mimetype,
-      fileSize: file.size,
-      checksum,
+      fileName: uploadResult.fileName,
+      storageKey: uploadResult.storageKey,
+      mimeType: uploadResult.mimeType,
+      fileSize: uploadResult.fileSize,
+      checksum: uploadResult.checksum,
     }
   });
 
@@ -320,7 +320,7 @@ const uploadAttachment = async (taskId, user, file) => {
 };
 
 const deleteAttachment = async (taskId, attachmentId, user) => {
-  if (user.role.code !== 'HAMLET_LEADER') {
+  if (user.role.code !== 'HAMLET_OFFICER') {
     throw new Error('Không có quyền xóa tài liệu.');
   }
 
@@ -336,11 +336,8 @@ const deleteAttachment = async (taskId, attachmentId, user) => {
 
   if (!attachment) throw new Error('Không tìm thấy tài liệu.');
 
-  // Delete from disk
-  const filePath = path.join(__dirname, '..', '..', attachment.storageKey);
-  if (fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
-  }
+  // Delete from R2
+  await storageService.deleteFile(attachment.storageKey);
 
   await prisma.attachment.delete({ where: { id: attachmentId } });
 

@@ -8,14 +8,15 @@ interface UserManagementProps {
   onNavigate?: (screen: any) => void;
 }
 
-const users = [
-  { id: 1, name: "Nguyễn Văn A", role: "Cán bộ Xã", commune: "Xã Ba Na", village: "—", email: "nva@bana.gov.vn", status: "active", permissions: ["Quản lý", "Phê duyệt"] },
-  { id: 2, name: "Trần Văn B", role: "Trưởng Thôn", commune: "Xã Ba Na", village: "Thôn 2 - Hòa Phú", email: "tvb@bana.gov.vn", status: "active", permissions: ["Nộp báo cáo"] },
-  { id: 3, name: "Lê Thị C", role: "Trưởng Thôn", commune: "Xã Ba Na", village: "Thôn 5 - Phú An", email: "ltc@bana.gov.vn", status: "active", permissions: ["Nộp báo cáo"] },
-  { id: 4, name: "Phạm Văn D", role: "Trưởng Thôn", commune: "Xã Ba Na", village: "Thôn 4 - Mỹ Hòa", email: "pvd@bana.gov.vn", status: "inactive", permissions: ["Nộp báo cáo"] },
-  { id: 5, name: "Hoàng Thị E", role: "Cán bộ Xã", commune: "Xã Ba Na", village: "—", email: "hte@bana.gov.vn", status: "active", permissions: ["Xem báo cáo"] },
-  { id: 6, name: "Vũ Văn F", role: "Admin", commune: "Xã Ba Na", village: "—", email: "vvf@bana.gov.vn", status: "active", permissions: ["Toàn quyền"] },
-];
+interface UserData {
+  id: number;
+  fullName: string;
+  email: string;
+  status: string;
+  role: { code: string; name: string };
+  village?: { name: string };
+  hamlet?: { name: string };
+}
 
 const roleColors: Record<string, { color: string; bg: string }> = {
   "Admin": { color: "#BE185D", bg: "#FDF2F8" },
@@ -26,6 +27,30 @@ const roleColors: Record<string, { color: string; bg: string }> = {
 export function UserManagement({ onNavigate }: UserManagementProps) {
   const [search, setSearch] = useState("");
   const [showActivityHistory, setShowActivityHistory] = useState(false);
+  const [users, setUsers] = useState<UserData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  import("react").then(({ useEffect }) => {
+    useEffect(() => {
+      const fetchUsers = async () => {
+        try {
+          const token = localStorage.getItem("access_token");
+          const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setUsers(data);
+          }
+        } catch (error) {
+          console.error("Failed to fetch users", error);
+        } finally {
+          setLoading(false);
+        }
+      };
+      fetchUsers();
+    }, []);
+  });
 
   if (showActivityHistory) {
     return (
@@ -53,7 +78,7 @@ export function UserManagement({ onNavigate }: UserManagementProps) {
 
   const filtered = users.filter(
     (u) =>
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
+      u.fullName.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -104,9 +129,9 @@ export function UserManagement({ onNavigate }: UserManagementProps) {
       <div className="grid grid-cols-4 gap-4">
         {[
           { label: "Tổng người dùng", value: users.length, color: "#EC4899", bg: "#FDF2F8" },
-          { label: "Đang hoạt động", value: users.filter((u) => u.status === "active").length, color: "#10B981", bg: "#ECFDF5" },
-          { label: "Cán bộ Xã", value: users.filter((u) => u.role === "Cán bộ Xã").length, color: "#8B5CF6", bg: "#F5F3FF" },
-          { label: "Trưởng Thôn", value: users.filter((u) => u.role === "Trưởng Thôn").length, color: "#F59E0B", bg: "#FFFBEB" },
+          { label: "Đang hoạt động", value: users.filter((u) => u.status === "ACTIVE").length, color: "#10B981", bg: "#ECFDF5" },
+          { label: "Cán bộ Xã", value: users.filter((u) => u.role?.code === "COMMUNE_OFFICER").length, color: "#8B5CF6", bg: "#F5F3FF" },
+          { label: "Cán bộ Thôn", value: users.filter((u) => u.role?.code === "HAMLET_OFFICER").length, color: "#F59E0B", bg: "#FFFBEB" },
         ].map((s) => (
           <div key={s.label} className="bg-white rounded-2xl p-4" style={{ boxShadow: "0 1px 8px rgba(0,0,0,0.06)", border: "1px solid #F3F4F6" }}>
             <div style={{ color: s.color, fontWeight: 800, fontSize: "28px", marginBottom: 4 }}>{s.value}</div>
@@ -150,8 +175,10 @@ export function UserManagement({ onNavigate }: UserManagementProps) {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((user, i) => {
-              const roleStyle = roleColors[user.role] || { color: "#374151", bg: "#F3F4F6" };
+            {loading ? (
+              <tr><td colSpan={7} className="text-center py-8">Đang tải...</td></tr>
+            ) : filtered.map((user, i) => {
+              const roleStyle = roleColors[user.role?.name] || { color: "#374151", bg: "#F3F4F6" };
               return (
                 <tr
                   key={user.id}
@@ -165,38 +192,36 @@ export function UserManagement({ onNavigate }: UserManagementProps) {
                         className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
                         style={{ background: roleStyle.bg, color: roleStyle.color }}
                       >
-                        {user.name.split(" ").pop()?.charAt(0)}
+                        {user.fullName.split(" ").pop()?.charAt(0)}
                       </div>
-                      <span className="font-medium text-sm" style={{ color: "#111827" }}>{user.name}</span>
+                      <span className="font-medium text-sm" style={{ color: "#111827" }}>{user.fullName}</span>
                     </div>
                   </td>
                   <td className="px-4 py-3">
                     <span className="px-2 py-1 rounded-lg text-xs font-medium" style={{ background: roleStyle.bg, color: roleStyle.color }}>
-                      {user.role}
+                      {user.role?.name || "N/A"}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-sm" style={{ color: "#6B7280" }}>
-                    {user.village !== "—" ? user.village : user.commune}
+                    {user.hamlet?.name ? user.hamlet.name : user.village?.name || "—"}
                   </td>
                   <td className="px-4 py-3 text-sm" style={{ color: "#6B7280" }}>{user.email}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">
-                      {user.status === "active"
+                      {user.status === "ACTIVE"
                         ? <CheckCircle size={14} style={{ color: "#10B981" }} />
                         : <XCircle size={14} style={{ color: "#9CA3AF" }} />
                       }
-                      <span className="text-sm" style={{ color: user.status === "active" ? "#10B981" : "#9CA3AF" }}>
-                        {user.status === "active" ? "Hoạt động" : "Vô hiệu"}
+                      <span className="text-sm" style={{ color: user.status === "ACTIVE" ? "#10B981" : "#9CA3AF" }}>
+                        {user.status === "ACTIVE" ? "Hoạt động" : "Vô hiệu"}
                       </span>
                     </div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
-                      {user.permissions.map((p) => (
-                        <span key={p} className="px-2 py-0.5 rounded-lg text-xs" style={{ background: "#F3F4F6", color: "#374151" }}>
-                          {p}
-                        </span>
-                      ))}
+                      <span className="px-2 py-0.5 rounded-lg text-xs" style={{ background: "#F3F4F6", color: "#374151" }}>
+                        Cơ bản
+                      </span>
                     </div>
                   </td>
                   <td className="px-4 py-3">

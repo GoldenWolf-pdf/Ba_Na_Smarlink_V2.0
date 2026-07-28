@@ -5,9 +5,9 @@ import bcrypt from 'bcrypt';
 const prisma = new PrismaClient();
 
 async function main() {
-    console.log('Starting database seed for Demo Stage 2...');
+    console.log('Starting database seed for Ba Na SmartLink...');
 
-    // 1. Seed Roles
+    // 1. Seed Roles (standardized codes: ADMIN, COMMUNE_OFFICER, HAMLET_OFFICER)
     const adminRole = await prisma.role.upsert({
         where: { code: 'ADMIN' },
         update: {},
@@ -18,25 +18,54 @@ async function main() {
         },
     });
 
-    const villageLeaderRole = await prisma.role.upsert({
-        where: { code: 'VILLAGE_LEADER' },
+    const communeOfficerRole = await prisma.role.upsert({
+        where: { code: 'COMMUNE_OFFICER' },
         update: {},
         create: {
-            code: 'VILLAGE_LEADER',
+            code: 'COMMUNE_OFFICER',
             name: 'Cán bộ Xã',
             description: 'Cán bộ quản lý cấp xã',
         },
     });
 
-    const hamletLeaderRole = await prisma.role.upsert({
-        where: { code: 'HAMLET_LEADER' },
+    const hamletOfficerRole = await prisma.role.upsert({
+        where: { code: 'HAMLET_OFFICER' },
         update: {},
         create: {
-            code: 'HAMLET_LEADER',
+            code: 'HAMLET_OFFICER',
             name: 'Cán bộ Thôn',
             description: 'Cán bộ phụ trách cấp thôn',
         },
     });
+
+    // Migrate old role codes if they exist
+    try {
+        await prisma.role.updateMany({
+            where: { code: 'VILLAGE_LEADER' },
+            data: { code: 'COMMUNE_OFFICER', name: 'Cán bộ Xã', description: 'Cán bộ quản lý cấp xã' },
+        });
+        console.log('Migrated VILLAGE_LEADER → COMMUNE_OFFICER');
+    } catch (e) {
+        // Already migrated or doesn't exist
+    }
+
+    try {
+        await prisma.role.updateMany({
+            where: { code: 'HAMLET_LEADER' },
+            data: { code: 'HAMLET_OFFICER', name: 'Cán bộ Thôn', description: 'Cán bộ phụ trách cấp thôn' },
+        });
+        console.log('Migrated HAMLET_LEADER → HAMLET_OFFICER');
+    } catch (e) {
+        // Already migrated or doesn't exist
+    }
+
+    // Re-fetch the roles after migration to get correct IDs
+    const communeRole = await prisma.role.findUnique({ where: { code: 'COMMUNE_OFFICER' } });
+    const hamletRole = await prisma.role.findUnique({ where: { code: 'HAMLET_OFFICER' } });
+
+    if (!communeRole || !hamletRole) {
+        throw new Error('Could not find COMMUNE_OFFICER or HAMLET_OFFICER roles after migration');
+    }
 
     // 2. Seed Village & 4 Hamlets
     const village = await prisma.village.upsert({
@@ -114,13 +143,13 @@ async function main() {
     const communeStaff = await prisma.user.upsert({
         where: { email: 'canboxa@banasl.gov.vn' },
         update: {
-            roleId: villageLeaderRole.id,
+            roleId: communeRole.id,
             villageId: village.id,
             fullName: 'Nguyễn Văn A',
             passwordHash: hashedPassword,
         },
         create: {
-            roleId: villageLeaderRole.id,
+            roleId: communeRole.id,
             villageId: village.id,
             fullName: 'Nguyễn Văn A',
             email: 'canboxa@banasl.gov.vn',
@@ -132,14 +161,14 @@ async function main() {
     const hamletStaff1 = await prisma.user.upsert({
         where: { email: 'canbothon1@banasl.gov.vn' },
         update: {
-            roleId: hamletLeaderRole.id,
+            roleId: hamletRole.id,
             villageId: village.id,
             hamletId: hamlet1.id,
             fullName: 'Cán bộ Thôn 1',
             passwordHash: hashedPassword,
         },
         create: {
-            roleId: hamletLeaderRole.id,
+            roleId: hamletRole.id,
             villageId: village.id,
             hamletId: hamlet1.id,
             fullName: 'Cán bộ Thôn 1',
@@ -152,14 +181,14 @@ async function main() {
     const hamletStaff2 = await prisma.user.upsert({
         where: { email: 'canbothon2@banasl.gov.vn' },
         update: {
-            roleId: hamletLeaderRole.id,
+            roleId: hamletRole.id,
             villageId: village.id,
             hamletId: hamlet2.id,
             fullName: 'Cán bộ Thôn 2',
             passwordHash: hashedPassword,
         },
         create: {
-            roleId: hamletLeaderRole.id,
+            roleId: hamletRole.id,
             villageId: village.id,
             hamletId: hamlet2.id,
             fullName: 'Cán bộ Thôn 2',
@@ -172,14 +201,14 @@ async function main() {
     const hamletStaff3 = await prisma.user.upsert({
         where: { email: 'canbothon3@banasl.gov.vn' },
         update: {
-            roleId: hamletLeaderRole.id,
+            roleId: hamletRole.id,
             villageId: village.id,
             hamletId: hamlet3.id,
             fullName: 'Cán bộ Thôn 3',
             passwordHash: hashedPassword,
         },
         create: {
-            roleId: hamletLeaderRole.id,
+            roleId: hamletRole.id,
             villageId: village.id,
             hamletId: hamlet3.id,
             fullName: 'Cán bộ Thôn 3',
@@ -192,14 +221,14 @@ async function main() {
     const hamletStaff4 = await prisma.user.upsert({
         where: { email: 'canbothon4@banasl.gov.vn' },
         update: {
-            roleId: hamletLeaderRole.id,
+            roleId: hamletRole.id,
             villageId: village.id,
             hamletId: hamlet4.id,
             fullName: 'Cán bộ Thôn 4',
             passwordHash: hashedPassword,
         },
         create: {
-            roleId: hamletLeaderRole.id,
+            roleId: hamletRole.id,
             villageId: village.id,
             hamletId: hamlet4.id,
             fullName: 'Cán bộ Thôn 4',

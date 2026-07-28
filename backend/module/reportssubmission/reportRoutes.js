@@ -29,18 +29,18 @@ const upload = multer({
 router.use(authenticate);
 
 // List available report tasks for Hamlet/Village
-router.get('/tasks', authorize('ADMIN', 'VILLAGE_LEADER', 'HAMLET_LEADER'), reportController.getTasks);
+router.get('/tasks', authorize('ADMIN', 'COMMUNE_OFFICER', 'HAMLET_OFFICER'), reportController.getTasks);
 
 // Get or Create Draft Submission
-router.get('/submissions/:taskId', authorize('HAMLET_LEADER'), reportController.getSubmission);
+router.get('/submissions/:taskId', authorize('HAMLET_OFFICER'), reportController.getSubmission);
 
 // Save Draft or Submit
-router.put('/submissions/:taskId', authorize('HAMLET_LEADER'), reportController.saveSubmission);
+router.put('/submissions/:taskId', authorize('HAMLET_OFFICER'), reportController.saveSubmission);
 
 // Upload Attachment
-router.post('/submissions/:taskId/attachments', authorize('HAMLET_LEADER'), upload.single('file'), reportController.uploadAttachment);
+router.post('/submissions/:taskId/attachments', authorize('HAMLET_OFFICER'), upload.single('file'), reportController.uploadAttachment);
 
 // Delete Attachment
-router.delete('/submissions/:taskId/attachments/:attachmentId', authorize('HAMLET_LEADER'), reportController.deleteAttachment);
+router.delete('/submissions/:taskId/attachments/:attachmentId', authorize('HAMLET_OFFICER'), reportController.deleteAttachment);
 
 module.exports = router;

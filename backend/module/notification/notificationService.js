@@ -5,12 +5,8 @@ const getNotifications = async (userId, roleCode) => {
   
   if (roleCode === 'ADMIN') {
     whereClause = {}; // Admin sees all
-  } else if (roleCode === 'CITIZEN' || roleCode === 'VIEWER') {
-    whereClause = {
-      userId: userId, // Viewer only sees theirs
-    };
   } else {
-    // Other roles see theirs
+    // Other roles see only their own notifications
     whereClause = {
       userId: userId,
     };
@@ -51,7 +47,6 @@ const getUnreadCount = async (userId, roleCode) => {
 };
 
 const markAsRead = async (id, userId, roleCode) => {
-  if (roleCode === 'CITIZEN' || roleCode === 'VIEWER') return; // Cannot mark as read
   
   let whereClause = { id };
   if (roleCode !== 'ADMIN') {
@@ -73,7 +68,6 @@ const markAsRead = async (id, userId, roleCode) => {
 };
 
 const markAllAsRead = async (userId, roleCode) => {
-  if (roleCode === 'CITIZEN' || roleCode === 'VIEWER') return; // Cannot mark as read
   
   let whereClause = { readAt: null };
   if (roleCode !== 'ADMIN') {

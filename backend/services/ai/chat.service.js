@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../../config/prisma');
 const { detectIntent } = require('./intent.service');
 const { executeQuery } = require('./data.service');
 const { formatContext } = require('./context.service');

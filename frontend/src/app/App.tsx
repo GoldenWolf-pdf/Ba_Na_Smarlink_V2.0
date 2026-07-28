@@ -38,8 +38,8 @@ type Screen =
 type UserRole = "official" | "village-head" | "citizen";
 
 const mapRole = (code: string): UserRole => {
-  if (code === "HAMLET_LEADER") return "village-head";
-  return "official"; // For ADMIN, VILLAGE_LEADER
+  if (code === "HAMLET_OFFICER") return "village-head";
+  return "official"; // For ADMIN, COMMUNE_OFFICER
 };
 
 export default function App() {
