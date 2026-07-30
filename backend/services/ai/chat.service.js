@@ -17,7 +17,7 @@ async function handleChat(userId, message, sessionId) {
   // 1. Validate / Get Chat Session
   let session;
   if (sessionId) {
-    session = await prisma.chatSession.findUnique({ where: { id: sessionId } });
+    session = await prisma.chatSession.findFirst({ where: { id: sessionId, userId } });
   }
   if (!session) {
     session = await prisma.chatSession.create({
@@ -47,11 +47,11 @@ async function handleChat(userId, message, sessionId) {
     take: 10
   });
 
+  let reply = "";
+
   // 4. Detect Intent
   const intent = await detectIntent(message);
   console.log(`[AI Chat] Detected Intent: ${intent}`);
-
-  let reply = "";
 
   if (intent === 'GENERAL_RAG') {
     // 5a. RAG Logic

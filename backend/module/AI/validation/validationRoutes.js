@@ -13,6 +13,17 @@ router.get(
   validationController.getTasksForValidation
 );
 
+const multer = require('multer');
+const upload = multer({ storage: multer.memoryStorage() });
+
+// Validate standalone file
+router.post(
+  '/file',
+  authorize('ADMIN', 'COMMUNE_OFFICER'),
+  upload.single('file'),
+  validationController.validateFile
+);
+
 // Run validation on a task
 router.post(
   '/',

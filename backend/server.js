@@ -13,6 +13,7 @@ const notificationRoutes = require('./module/notification/notificationRoutes');
 const chatRoutes = require('./module/AI/chat/chatRoutes');
 const validationRoutes = require('./module/AI/validation/validationRoutes');
 const summaryRoutes = require('./module/AI/summary/summaryRoutes');
+const dataRepositoryRoutes = require('./module/dataRepository/dataRepositoryRoutes');
 const storageService = require('./services/storage.service');
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -91,6 +92,9 @@ app.use('/api/ai/validation', validationRoutes);
 
 // AI Summary routes
 app.use('/api/ai/summary', summaryRoutes);
+
+// Data Repository routes
+app.use('/api/data-repository', dataRepositoryRoutes);
 
 // Serve local marked.js from node_modules
 app.get('/js/marked.js', (req, res) => {
@@ -219,6 +223,16 @@ if (fs.existsSync(frontendDistPath)) {
 }
 
 // Start server
-app.listen(PORT, () => {
-  console.log(`Ba Na SmartLink đang chạy tại: http://localhost:${PORT}`);
+const server = app.listen(PORT, () => {
+  console.log(`Ba Na SmartLink API server đang chạy tại: http://localhost:${PORT}`);
+});
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\n[LỖI SỬ DỤNG PORT]: Cổng ${PORT} hiện đang bị chiếm bởi một tiến trình Node/hệ thống khác.`);
+    console.error(`-> Để giải quyết: Bạn hãy tắt tiến trình cũ (dùng Get-Process/taskkill) hoặc đổi PORT trong file backend/.env\n`);
+  } else {
+    console.error('Server error:', err);
+  }
+  process.exit(1);
 });

@@ -1,11 +1,6 @@
 import { FileSpreadsheet, Brain, Bell, BarChart3, Database, ScrollText, Shield, Settings, ChevronRight, Server, Activity, KeyRound } from "lucide-react";
 
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history";
+import { Screen } from "@/app/types";
 
 interface AdministrationProps {
   onNavigate: (screen: Screen) => void;

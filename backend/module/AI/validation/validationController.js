@@ -24,6 +24,20 @@ async function validateTask(req, res) {
   }
 }
 
+async function validateFile(req, res) {
+  try {
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({ error: 'No file uploaded.' });
+    }
+    const result = await validationService.validateFile(file);
+    return res.status(200).json(result);
+  } catch (error) {
+    console.error('Error in validateFile:', error);
+    return res.status(500).json({ error: error.message });
+  }
+}
+
 async function getValidationResult(req, res) {
   try {
     const { id } = req.params;
@@ -38,5 +52,6 @@ async function getValidationResult(req, res) {
 module.exports = {
   getTasksForValidation,
   validateTask,
+  validateFile,
   getValidationResult
 }; 

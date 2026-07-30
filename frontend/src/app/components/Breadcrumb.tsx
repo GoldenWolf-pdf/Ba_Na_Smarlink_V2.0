@@ -1,12 +1,5 @@
 import { ChevronRight, Home } from "lucide-react";
-
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history" | "citizen-declaration"
-  | "weather-alerts" | "service-rating" | "staff-rating" | "data-entry";
+import { Screen } from "@/app/types";
 
 interface BreadcrumbProps {
   currentScreen: Screen;
@@ -35,6 +28,7 @@ const screenMeta: Record<Screen, { label: string; section?: string }> = {
   "activity-history": { label: "Lịch sử Hoạt động", section: "Quản lý Người dùng" },
   "citizen-declaration": { label: "Kê khai Thông tin" },
   "data-entry": { label: "Điền Dữ liệu Báo cáo", section: "Tổng quan" },
+  "data-review-workspace": { label: "Duyệt Dữ liệu Báo cáo", section: "Tổng quan" },
   "weather-alerts": { label: "Thông báo Thời tiết" },
   "service-rating": { label: "Đánh giá Dịch vụ" },
   "staff-rating": { label: "Đánh giá Cán bộ" },

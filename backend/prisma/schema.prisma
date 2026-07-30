@@ -137,6 +137,7 @@ model Attachment {
   id                 String            @id @default(uuid()) @db.Uuid
   reportSubmissionId String?           @map("report_submission_id") @db.Uuid
   reportTaskId       String?           @map("report_task_id") @db.Uuid
+  folderId           String?           @map("folder_id") @db.Uuid
   fileName           String            @map("file_name")
   storageKey         String            @unique @map("storage_key")
   mimeType           String            @map("mime_type")
@@ -147,10 +148,33 @@ model Attachment {
   deletedAt          DateTime?         @map("deleted_at")
   reportSubmission   ReportSubmission? @relation(fields: [reportSubmissionId], references: [id], onDelete: Cascade)
   reportTask         ReportTask?       @relation(fields: [reportTaskId], references: [id], onDelete: Cascade)
+  folder             Folder?           @relation(fields: [folderId], references: [id], onDelete: Cascade)
 
   @@index([reportSubmissionId], map: "idx_attachments_report_submission_id")
+  @@index([folderId], map: "idx_attachments_folder_id")
   @@index([checksum], map: "idx_attachments_checksum")
   @@map("attachments")
+}
+
+model Folder {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  parentId    String?      @map("parent_id") @db.Uuid
+  villageId   String?      @map("village_id") @db.Uuid
+  hamletId    String?      @map("hamlet_id") @db.Uuid
+  createdBy   String       @map("created_by") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  deletedAt   DateTime?    @map("deleted_at")
+
+  parent      Folder?      @relation("FolderHierarchy", fields: [parentId], references: [id])
+  children    Folder[]     @relation("FolderHierarchy")
+  attachments Attachment[]
+  
+  @@index([parentId], map: "idx_folders_parent_id")
+  @@index([villageId], map: "idx_folders_village_id")
+  @@index([hamletId], map: "idx_folders_hamlet_id")
+  @@map("folders")
 }
 
 model AIValidation {

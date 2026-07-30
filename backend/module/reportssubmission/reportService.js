@@ -186,7 +186,8 @@ const saveSubmission = async (taskId, user, formData, submit) => {
       throw new Error('Dữ liệu báo cáo không hợp lệ.');
     }
     for (const field of formData) {
-      if (field.required && (!field.value || field.value.trim() === '')) {
+      const valStr = field.value !== null && field.value !== undefined ? String(field.value) : '';
+      if (field.required && valStr.trim() === '') {
         throw new Error(`Trường bắt buộc "${field.name}" chưa được điền.`);
       }
     }
@@ -250,14 +251,16 @@ const saveSubmission = async (taskId, user, formData, submit) => {
       const usersToNotify = await prisma.user.findMany({
         where: {
           villageId: user.villageId,
-          role: { code: 'COMMUNE_OFFICER' },
+          role: { code: { in: ['COMMUNE_OFFICER', 'COMMUNE_STAFF'] } },
           deletedAt: null
         }
       });
       for (const u of usersToNotify) {
         await createNotification({
           userId: u.id,
+          reportTaskId: task.id,
           type: 'REPORT_SUBMITTED',
+          channel: 'IN_APP',
           title: 'Báo cáo mới được nộp',
           content: `Thôn của bạn vừa nộp báo cáo cho nhiệm vụ: ${task.title}`
         });

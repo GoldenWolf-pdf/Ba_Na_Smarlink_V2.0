@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { API_BASE_URL } from "@/config/api";
 import {
   CheckSquare,
   FileText,
@@ -26,12 +27,7 @@ import {
   Legend,
 } from "recharts";
 
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history";
+import { Screen } from "@/app/types";
 
 interface DashboardProps {
   onNavigate: (screen: Screen) => void;
@@ -65,7 +61,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     setLoading(true);
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/dashboard`, {
+      const res = await fetch(`${API_BASE_URL}/api/dashboard`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -82,7 +78,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   const fetchActivities = async () => {
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/activity-logs`, {
+      const res = await fetch(`${API_BASE_URL}/api/activity-logs`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {

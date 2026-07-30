@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { API_BASE_URL } from "@/config/api";
 import { Plus, Search, Edit2, UserX, Shield, User, CheckCircle, XCircle, Activity, ChevronLeft } from "lucide-react";
 import { ActivityHistory } from "./ActivityHistory";
 
-type Screen = "user-management" | "activity-history" | string;
+import { Screen } from "@/app/types";
 
 interface UserManagementProps {
-  onNavigate?: (screen: any) => void;
+  onNavigate?: (screen: Screen) => void;
 }
 
 interface UserData {
@@ -30,27 +31,25 @@ export function UserManagement({ onNavigate }: UserManagementProps) {
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
 
-  import("react").then(({ useEffect }) => {
-    useEffect(() => {
-      const fetchUsers = async () => {
-        try {
-          const token = localStorage.getItem("access_token");
-          const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            setUsers(data);
-          }
-        } catch (error) {
-          console.error("Failed to fetch users", error);
-        } finally {
-          setLoading(false);
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const token = localStorage.getItem("access_token");
+        const res = await fetch(`${API_BASE_URL}/api/users`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setUsers(data);
         }
-      };
-      fetchUsers();
-    }, []);
-  });
+      } catch (error) {
+        console.error("Failed to fetch users", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchUsers();
+  }, []);
 
   if (showActivityHistory) {
     return (

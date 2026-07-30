@@ -1,321 +1,377 @@
-import { useState } from "react";
-import { FileText, Download, FileSpreadsheet, Eye, Sparkles, CheckCircle, Loader2 } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { useState, useCallback } from "react";
+import {
+  FileText,
+  Download,
+  FileSpreadsheet,
+  Eye,
+  Sparkles,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  Play
+} from "lucide-react";
+import {
+  ReportPreview,
+  AIGenerationProgress,
+  defaultMockReportData,
+  ReportData
+} from "../report-preview";
 
 export function ReportGenerator() {
   const [reportType, setReportType] = useState("Báo cáo Tháng");
-  const [dateFrom, setDateFrom] = useState("2026-06-01");
-  const [dateTo, setDateTo] = useState("2026-06-30");
+  const [dateFrom, setDateFrom] = useState("2026-07-01");
+  const [dateTo, setDateTo] = useState("2026-07-30");
   const [scope, setScope] = useState("Toàn xã");
-  
-  const [loading, setLoading] = useState(false);
-  const [exporting, setExporting] = useState<string | null>(null);
-  const [reportData, setReportData] = useState<any>(null);
 
-  const handleGenerate = async () => {
-    setLoading(true);
-    try {
-      const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/summary/generate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          reportType,
-          dateRange: { from: dateFrom, to: dateTo },
-          scope
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setReportData(data);
-      } else {
-        alert("Lỗi tạo báo cáo");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Lỗi kết nối máy chủ");
-    } finally {
-      setLoading(false);
-    }
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [reportData, setReportData] = useState<ReportData | null>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Trigger simulated AI generation process (8 seconds)
+  const handleStartGeneration = () => {
+    setReportData(null);
+    setIsGenerating(true);
   };
 
-  const handleExport = async (format: string) => {
+  // Called when 8-second AI simulation completes
+  const handleGenerationComplete = useCallback(() => {
+    setIsGenerating(false);
+
+    // Build dynamic report title based on user's selected report type and scope
+    const dynamicData: ReportData = JSON.parse(JSON.stringify(defaultMockReportData));
+    dynamicData.header.subtitle = `Tình hình nhân khẩu xã Ba Na năm 2026 (${reportType} - ${scope})`;
+    
+    setReportData(dynamicData);
+    showToast("✨ Đã tạo bản xem trước báo cáo thành công!");
+  }, [reportType, scope]);
+
+  // Helper toast notification
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 4000);
+  };
+
+  // Export handlers (Mock file generation for testing)
+  const handleExport = (format: string) => {
     if (!reportData) return;
     setExporting(format);
-    try {
-      const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/summary/export`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ reportJson: reportData, format })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.fileUrl) {
-          // Trigger download
-          window.open(data.fileUrl, '_blank');
+
+    setTimeout(() => {
+      try {
+        if (format === "docx") {
+          // Generate a mock formatted Word document string
+          const docContent = `
+            <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+            <head><meta charset='utf-8'><title>Báo Cáo AI Ba Na SmartLink</title></head>
+            <body style="font-family: 'Times New Roman', Times, serif;">
+              <h2 style="text-align: center;">${reportData.header.issuingAuthority}</h2>
+              <h1 style="text-align: center;">${reportData.header.title}</h1>
+              <h3 style="text-align: center;">${reportData.header.subtitle}</h3>
+              <hr/>
+              <p><b>Kính gửi:</b> ${reportData.header.recipient}</p>
+              <h4>I. SỐ LIỆU TỔNG HỢP</h4>
+              <table border="1" style="border-collapse: collapse; width: 100%;">
+                <tr><th>Chỉ tiêu</th><th>Số liệu</th></tr>
+                ${reportData.statistics
+                  .map((s) => `<tr><td>${s.indicator}</td><td>${s.value}</td></tr>`)
+                  .join("")}
+              </table>
+              <h4>II. BIẾN ĐỘNG NHÂN KHẨU</h4>
+              <ul>
+                ${reportData.demographics
+                  .map((d) => `<li>${d.label}: ${d.count}</li>`)
+                  .join("")}
+              </ul>
+              <h4>III. NHẬN XÉT - ĐÁNH GIÁ</h4>
+              <ul>
+                ${reportData.assessments.map((a) => `<li>${a}</li>`).join("")}
+              </ul>
+              <h4>IV. KIẾN NGHỊ - ĐỀ XUẤT</h4>
+              <ul>
+                ${reportData.recommendations.map((r) => `<li>${r}</li>`).join("")}
+              </ul>
+              <br/><br/>
+              <p style="text-align: right;"><b>${reportData.signatory.onBehalfOf}</b><br/><b>${reportData.signatory.title}</b></p>
+            </body>
+            </html>
+          `;
+          const blob = new Blob([docContent], { type: "application/msword" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `Bao_Cao_Nhan_Khau_Xa_Ba_Na_2026.doc`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast("📄 Đã xuất file Word (.doc) thành công!");
+        } else if (format === "xlsx") {
+          // Generate CSV Excel mock export
+          const csvHeader = "Chỉ tiêu,Số liệu\n";
+          const csvBody = reportData.statistics
+            .map((s) => `"${s.indicator}","${s.value}"`)
+            .join("\n");
+          const blob = new Blob(["\uFEFF" + csvHeader + csvBody], {
+            type: "text/csv;charset=utf-8;",
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `Thong_Ke_Nhan_Khau_Xa_Ba_Na_2026.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast("📊 Đã xuất file Excel (.csv) thành công!");
+        } else if (format === "pdf") {
+          window.print();
+          showToast("🖨️ Đã mở giao diện in/lưu PDF!");
         }
-      } else {
-        alert("Lỗi xuất file");
+      } catch (err) {
+        console.error("Export error:", err);
+      } finally {
+        setExporting(null);
       }
-    } catch (err) {
-      console.error(err);
-      alert("Lỗi kết nối máy chủ");
-    } finally {
-      setExporting(null);
-    }
+    }, 800);
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl" style={{ color: "#111827", fontWeight: 700 }}>
-          Tạo Báo cáo AI
-        </h1>
-        <p style={{ color: "#6B7280", fontSize: "14px" }}>
-          Tự động tổng hợp và xuất báo cáo từ dữ liệu hệ thống
-        </p>
+    <div className="p-4 sm:p-6 space-y-6 max-w-[1600px] mx-auto">
+      {/* Toast notification */}
+      {toastMessage && (
+        <div className="fixed top-5 right-5 z-50 bg-gray-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm animate-bounce">
+          <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Screen Title */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <span>Tạo Báo cáo AI</span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-pink-100 text-pink-700">
+              Word Online Preview
+            </span>
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Tự động tổng hợp dữ liệu hành chính và xem trước giao diện Word chuẩn Nghị định 30/2020
+          </p>
+        </div>
+
+        {reportData && (
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              Đã tạo bản xem trước HTML
+            </span>
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-3 gap-6">
-        {/* Config Panel */}
-        <div className="space-y-4">
+      {/* Main Layout Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Config & Export Panel (4 Cols) */}
+        <div className="lg:col-span-4 space-y-5">
+          {/* Config Box */}
           <div
-            className="bg-white rounded-2xl p-5"
-            style={{ boxShadow: "0 1px 8px rgba(0,0,0,0.06)", border: "1px solid #F3F4F6" }}
+            className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm space-y-4"
           >
-            <h3 className="font-semibold mb-4" style={{ color: "#111827" }}>
-              Cấu hình Báo cáo
-            </h3>
-            <div className="space-y-3 mb-5">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-pink-600" />
+                <span>Cấu hình Báo cáo AI</span>
+              </h3>
+              <span className="text-xs text-gray-400 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" /> Mô phỏng 8s
+              </span>
+            </div>
+
+            <div className="space-y-3.5">
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: "#374151" }}>
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">
                   Loại báo cáo
                 </label>
-                <select 
+                <select
                   value={reportType}
-                  onChange={e => setReportType(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl text-sm outline-none" 
-                  style={{ border: "1.5px solid #E5E7EB", color: "#374151", background: "white" }}>
+                  onChange={(e) => setReportType(e.target.value)}
+                  disabled={isGenerating}
+                  className="w-full px-3 py-2 rounded-xl text-sm outline-none border border-gray-200 focus:border-pink-500 bg-white text-gray-800 transition-all"
+                >
                   <option>Báo cáo Tháng</option>
                   <option>Báo cáo Quý</option>
                   <option>Báo cáo Năm</option>
                   <option>Báo cáo Tùy chỉnh</option>
                 </select>
               </div>
+
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: "#374151" }}>
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">
                   Khoảng thời gian
                 </label>
-                <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs mb-1" style={{ color: "#9CA3AF" }}>Từ ngày</label>
+                    <label className="block text-[11px] text-gray-400 mb-1">Từ ngày</label>
                     <input
                       type="date"
                       value={dateFrom}
-                      onChange={e => setDateFrom(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl text-sm outline-none"
-                      style={{ border: "1.5px solid #E5E7EB", color: "#374151", background: "white" }}
-                      onFocus={(e) => ((e.target as HTMLInputElement).style.border = "1.5px solid #BE185D")}
-                      onBlur={(e) => ((e.target as HTMLInputElement).style.border = "1.5px solid #E5E7EB")}
+                      onChange={(e) => setDateFrom(e.target.value)}
+                      disabled={isGenerating}
+                      className="w-full px-2.5 py-1.5 rounded-xl text-xs outline-none border border-gray-200 focus:border-pink-500 bg-white text-gray-800"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs mb-1" style={{ color: "#9CA3AF" }}>Đến ngày</label>
+                    <label className="block text-[11px] text-gray-400 mb-1">Đến ngày</label>
                     <input
                       type="date"
                       value={dateTo}
-                      onChange={e => setDateTo(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl text-sm outline-none"
-                      style={{ border: "1.5px solid #E5E7EB", color: "#374151", background: "white" }}
-                      onFocus={(e) => ((e.target as HTMLInputElement).style.border = "1.5px solid #BE185D")}
-                      onBlur={(e) => ((e.target as HTMLInputElement).style.border = "1.5px solid #E5E7EB")}
+                      onChange={(e) => setDateTo(e.target.value)}
+                      disabled={isGenerating}
+                      className="w-full px-2.5 py-1.5 rounded-xl text-xs outline-none border border-gray-200 focus:border-pink-500 bg-white text-gray-800"
                     />
                   </div>
                 </div>
               </div>
+
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: "#374151" }}>
-                  Phạm vi
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                  Phạm vi báo cáo
                 </label>
-                <select 
+                <select
                   value={scope}
-                  onChange={e => setScope(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl text-sm outline-none" 
-                  style={{ border: "1.5px solid #E5E7EB", color: "#374151", background: "white" }}>
+                  onChange={(e) => setScope(e.target.value)}
+                  disabled={isGenerating}
+                  className="w-full px-3 py-2 rounded-xl text-sm outline-none border border-gray-200 focus:border-pink-500 bg-white text-gray-800 transition-all"
+                >
                   <option>Toàn xã</option>
                   <option>Theo thôn</option>
-                  <option>Theo danh mục</option>
+                  <option>Theo danh mục nhân khẩu</option>
                 </select>
               </div>
             </div>
 
             <button
-              onClick={handleGenerate}
-              disabled={loading}
-              className="w-full py-2.5 rounded-xl text-sm font-semibold text-white flex justify-center items-center gap-2"
-              style={{ background: loading ? "#9CA3AF" : "linear-gradient(135deg, #BE185D, #EC4899)" }}
+              onClick={handleStartGeneration}
+              disabled={isGenerating}
+              className="w-full py-3 rounded-xl text-sm font-semibold text-white flex justify-center items-center gap-2 shadow-md hover:shadow-lg transition-all active:scale-[0.98]"
+              style={{
+                background: isGenerating
+                  ? "#9CA3AF"
+                  : "linear-gradient(135deg, #BE185D, #EC4899)",
+              }}
             >
-              {loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-              {loading ? "Đang xử lý AI..." : "Tạo Báo cáo"}
+              {isGenerating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>AI đang tổng hợp (8s)...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Tạo Báo cáo</span>
+                </>
+              )}
             </button>
           </div>
 
-          {/* Export Buttons */}
+          {/* Export Box */}
           <div
-            className="bg-white rounded-2xl p-5 space-y-2"
-            style={{ boxShadow: "0 1px 8px rgba(0,0,0,0.06)", border: "1px solid #F3F4F6", opacity: reportData ? 1 : 0.5 }}
+            className={`bg-white rounded-2xl p-5 border border-gray-100 shadow-sm space-y-3 transition-all ${
+              reportData ? "opacity-100" : "opacity-60"
+            }`}
           >
-            <h3 className="font-semibold mb-3" style={{ color: "#111827" }}>
-              Xuất Báo cáo
+            <h3 className="font-semibold text-gray-900 text-sm flex items-center justify-between mb-1">
+              <span>Xuất Báo cáo</span>
+              {reportData && (
+                <span className="text-[11px] text-emerald-600 font-normal">Sẵn sàng</span>
+              )}
             </h3>
+
             {[
-              { label: "Xuất Word (.docx)", format: "docx", icon: FileText, color: "#BE185D", bg: "#FDF2F8" },
-              { label: "Xuất PDF", format: "pdf", icon: FileText, color: "#EF4444", bg: "#FEF2F2" },
-              { label: "Xuất Excel (.xlsx)", format: "xlsx", icon: FileSpreadsheet, color: "#10B981", bg: "#ECFDF5" },
+              {
+                label: "Xuất Word (.docx)",
+                format: "docx",
+                icon: FileText,
+                color: "#BE185D",
+                bg: "#FDF2F8",
+              },
+              {
+                label: "Xuất PDF",
+                format: "pdf",
+                icon: FileText,
+                color: "#EF4444",
+                bg: "#FEF2F2",
+              },
+              {
+                label: "Xuất Excel (.xlsx)",
+                format: "xlsx",
+                icon: FileSpreadsheet,
+                color: "#10B981",
+                bg: "#ECFDF5",
+              },
             ].map((btn) => {
               const Icon = btn.icon;
+              const isCurrentExporting = exporting === btn.format;
+
               return (
                 <button
                   key={btn.label}
                   onClick={() => handleExport(btn.format)}
                   disabled={!reportData || exporting !== null}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all"
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all border border-transparent hover:border-gray-200 active:scale-[0.99] disabled:cursor-not-allowed"
                   style={{ background: btn.bg }}
-                  onMouseEnter={(e) => { if (reportData && !exporting) (e.currentTarget as HTMLButtonElement).style.opacity = "0.85" }}
-                  onMouseLeave={(e) => { if (reportData && !exporting) (e.currentTarget as HTMLButtonElement).style.opacity = "1" }}
                 >
-                  <Icon size={16} style={{ color: btn.color }} />
-                  <span className="font-medium text-sm" style={{ color: btn.color }}>
-                    {exporting === btn.format ? "Đang xuất..." : btn.label}
+                  <Icon size={18} style={{ color: btn.color }} />
+                  <span className="font-semibold text-xs" style={{ color: btn.color }}>
+                    {isCurrentExporting ? "Đang tạo file..." : btn.label}
                   </span>
-                  <Download size={14} className="ml-auto" style={{ color: btn.color }} />
+                  {isCurrentExporting ? (
+                    <Loader2 className="w-4 h-4 ml-auto animate-spin" style={{ color: btn.color }} />
+                  ) : (
+                    <Download size={14} className="ml-auto" style={{ color: btn.color }} />
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Preview */}
-        <div className="col-span-2">
-          <div
-            className="bg-white rounded-2xl overflow-hidden"
-            style={{ boxShadow: "0 1px 8px rgba(0,0,0,0.06)", border: "1px solid #F3F4F6", minHeight: "600px" }}
-          >
-            <div className="flex items-center gap-3 px-5 py-3 border-b" style={{ borderColor: "#E5E7EB" }}>
-              <Eye size={16} style={{ color: "#BE185D" }} />
-              <span className="font-semibold text-sm" style={{ color: "#111827" }}>Xem trước Báo cáo</span>
-              {reportData && (
-                <span className="ml-auto px-2 py-0.5 rounded-full text-xs" style={{ background: "#FDF2F8", color: "#BE185D" }}>
-                  <Sparkles size={10} className="inline mr-1" />
-                  AI Generated
-                </span>
-              )}
+        {/* Right Column: Preview Area (8 Cols) */}
+        <div className="lg:col-span-8">
+          {isGenerating ? (
+            /* 8-second AI Generation Progress Component */
+            <AIGenerationProgress
+              onComplete={handleGenerationComplete}
+              durationSeconds={8}
+            />
+          ) : reportData ? (
+            /* Microsoft Word Standard Preview Component */
+            <ReportPreview reportData={reportData} />
+          ) : (
+            /* Empty Initial State */
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm min-h-[600px] flex flex-col items-center justify-center p-8 text-center space-y-4">
+              <div className="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center border border-gray-100 text-gray-400">
+                <FileText className="w-8 h-8 text-gray-300" />
+              </div>
+              <div className="max-w-md space-y-1">
+                <h3 className="font-bold text-gray-800 text-base">Chưa có bản xem trước</h3>
+                <p className="text-xs text-gray-500">
+                  Nhấn nút <span className="font-semibold text-pink-600 font-sans">"Tạo Báo cáo"</span> ở bên trái để AI tự động thu thập số liệu và khởi tạo văn bản hành chính theo chuẩn Nghị định 30/2020/NĐ-CP.
+                </p>
+              </div>
+              <button
+                onClick={handleStartGeneration}
+                className="mt-2 px-5 py-2.5 bg-pink-50 hover:bg-pink-100 text-pink-700 font-semibold text-xs rounded-xl border border-pink-200 transition-all flex items-center gap-2"
+              >
+                <Play className="w-3.5 h-3.5 fill-pink-700" />
+                <span>Bắt đầu tạo báo cáo mẫu</span>
+              </button>
             </div>
-            
-            {!reportData ? (
-              <div className="flex items-center justify-center h-full flex-col" style={{ minHeight: "500px" }}>
-                {loading ? (
-                  <>
-                    <Loader2 size={32} className="animate-spin mb-4" style={{ color: "#BE185D" }} />
-                    <p style={{ color: "#6B7280" }}>AI đang thu thập dữ liệu và phân tích...</p>
-                  </>
-                ) : (
-                  <>
-                    <FileText size={48} style={{ color: "#E5E7EB", marginBottom: 16 }} />
-                    <p style={{ color: "#9CA3AF" }}>Bấm "Tạo Báo cáo" để xem bản xem trước</p>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="p-8" style={{ maxHeight: "700px", overflowY: "auto" }}>
-                {/* Report Content Preview */}
-                <div className="text-center mb-6">
-                  <div className="text-xs font-semibold mb-1" style={{ color: "#9CA3AF" }}>
-                    UBND XÃ BA NA — HUYỆN HOÀ VANG — TP. ĐÀ NẴNG
-                  </div>
-                  <h2 style={{ color: "#111827", fontWeight: 700, fontSize: "18px" }}>
-                    {reportData.title}
-                  </h2>
-                  <div style={{ color: "#9CA3AF", fontSize: "13px" }}>
-                    Ngày lập: {reportData.date} | Được tạo bởi AI SmartLink
-                  </div>
-                </div>
-
-                {/* AI Summary */}
-                <div
-                  className="p-4 rounded-xl mb-5"
-                  style={{ background: "linear-gradient(135deg, #EFF6FF, #DBEAFE)", border: "1px solid #BFDBFE" }}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <Sparkles size={14} style={{ color: "#BE185D" }} />
-                    <span className="font-semibold text-sm" style={{ color: "#1E40AF" }}>
-                      Tóm tắt AI
-                    </span>
-                  </div>
-                  <p 
-                    style={{ color: "#374151", fontSize: "13px", lineHeight: 1.7 }}
-                    dangerouslySetInnerHTML={{ __html: reportData.aiSummary.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }}
-                  />
-                </div>
-
-                {/* Statistics Table */}
-                <h4 className="font-semibold mb-3" style={{ color: "#111827", fontSize: "14px" }}>
-                  I. THỐNG KÊ DÂN SỐ
-                </h4>
-                <table className="w-full mb-5" style={{ borderCollapse: "collapse", fontSize: "13px" }}>
-                  <thead>
-                    <tr style={{ background: "#F9FAFB" }}>
-                      {["Chỉ số", "Kỳ trước", "Kỳ này", "Biến động"].map((h) => (
-                        <th key={h} className="px-3 py-2 text-left text-xs" style={{ color: "#6B7280", border: "1px solid #E5E7EB" }}>
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {reportData.statistics.map((s: any) => (
-                      <tr key={s.label}>
-                        <td className="px-3 py-2" style={{ border: "1px solid #E5E7EB", color: "#374151" }}>{s.label}</td>
-                        <td className="px-3 py-2" style={{ border: "1px solid #E5E7EB", color: "#6B7280" }}>{s.prev}</td>
-                        <td className="px-3 py-2 font-medium" style={{ border: "1px solid #E5E7EB", color: "#111827" }}>{s.curr}</td>
-                        <td className="px-3 py-2" style={{ border: "1px solid #E5E7EB", color: s.change.includes("↑") ? "#10B981" : (s.change === "0" ? "#6B7280" : "#EF4444") }}>
-                          {s.change}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {/* Chart */}
-                <h4 className="font-semibold mb-3" style={{ color: "#111827", fontSize: "14px" }}>
-                  II. ĐIỂM AI THEO THÔN
-                </h4>
-                <ResponsiveContainer width="100%" height={180}>
-                  <BarChart data={reportData.chartData} barSize={22}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
-                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#9CA3AF" }} axisLine={false} tickLine={false} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: "#9CA3AF" }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={{ borderRadius: "12px", fontSize: "12px" }} />
-                    <Bar dataKey="score" fill="#BE185D" radius={[4, 4, 0, 0]} name="Điểm AI" />
-                  </BarChart>
-                </ResponsiveContainer>
-
-                <div className="mt-4 flex items-center gap-2 p-3 rounded-xl" style={{ background: "#ECFDF5" }}>
-                  <CheckCircle size={14} style={{ color: "#10B981" }} />
-                  <span style={{ color: "#065F46", fontSize: "13px" }}>
-                    Báo cáo đã được AI xác minh và sẵn sàng xuất file.
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,16 +1,25 @@
 const prisma = require('../../config/prisma');
 
 const getDashboardData = async (user) => {
-  // Determine villageId
-  // Admin might not have villageId, but let's assume they want overall stats or stats for a default village.
-  // We'll filter by villageId if it exists on user.
-  
+  const isHamletOfficer = user.role?.code === 'HAMLET_OFFICER' && user.hamletId;
+
   const villageFilter = user.villageId ? { villageId: user.villageId } : {};
-  const hamletFilter = user.villageId ? { hamlet: { villageId: user.villageId } } : {};
+  const hamletFilter = isHamletOfficer
+    ? { hamletId: user.hamletId }
+    : (user.villageId ? { hamlet: { villageId: user.villageId } } : {});
 
   // 1. KPI Cards
+  const taskWhere = { ...villageFilter, deletedAt: null };
+  if (isHamletOfficer) {
+    taskWhere.status = { not: 'DRAFT' };
+    taskWhere.OR = [
+      { assignedHamlets: { none: {} } },
+      { assignedHamlets: { some: { id: user.hamletId } } }
+    ];
+  }
+
   const totalTasks = await prisma.reportTask.count({
-    where: { ...villageFilter, deletedAt: null }
+    where: taskWhere
   });
 
   const completedSubmissions = await prisma.reportSubmission.count({
@@ -23,23 +32,30 @@ const getDashboardData = async (user) => {
 
   const overdueTasks = await prisma.reportTask.count({
     where: {
-      ...villageFilter,
-      deletedAt: null,
+      ...taskWhere,
       dueDate: { lt: new Date() },
       status: { not: 'COMPLETED' }
     }
   });
 
   // 2. Tiến độ Nộp báo cáo theo Thôn (Bar Chart)
-  // We need all hamlets for this village.
-  const hamlets = await prisma.hamlet.findMany({
-    where: villageFilter,
-    select: { id: true, name: true }
-  });
+  let hamlets = [];
+  if (isHamletOfficer) {
+    const h = await prisma.hamlet.findUnique({
+      where: { id: user.hamletId },
+      select: { id: true, name: true }
+    });
+    if (h) hamlets = [h];
+  } else {
+    hamlets = await prisma.hamlet.findMany({
+      where: villageFilter,
+      select: { id: true, name: true }
+    });
+  }
 
-  // Active tasks per village
+  // Active tasks per village / hamlet
   const activeTasks = await prisma.reportTask.count({
-    where: { ...villageFilter, deletedAt: null, status: { not: 'CANCELLED' } }
+    where: { ...taskWhere, status: { not: 'CANCELLED' } }
   });
 
   // Submissions per hamlet
@@ -59,7 +75,6 @@ const getDashboardData = async (user) => {
   });
 
   // 3. Xu hướng Báo cáo (Line Chart)
-  // We'll get all submitted reports and group them by month in JS since Prisma groupBy on dates is complex across different DBs.
   const allSubmissions = await prisma.reportSubmission.findMany({
     where: { ...hamletFilter, status: 'SUBMITTED', submittedAt: { not: null } },
     select: { submittedAt: true }
@@ -81,7 +96,6 @@ const getDashboardData = async (user) => {
     month: monthsMap[k],
     value: trendMap[monthsMap[k]] || 0
   })).filter(t => t.value > 0 || ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].includes(t.month));
-  // Keep some default months for visual even if 0
 
   return {
     kpis: {

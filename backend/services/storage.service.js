@@ -49,7 +49,7 @@ const validateFile = (file) => {
  * Validates against allowed R2 storage conventions.
  */
 const generateStorageKey = (prefix, originalName) => {
-  const allowedRoots = ['reports', 'templates', 'exports', 'avatars', 'ai', 'temp'];
+  const allowedRoots = ['reports', 'templates', 'exports', 'avatars', 'ai', 'temp', 'repository', 'data'];
   const root = prefix.split('/')[0];
   if (!allowedRoots.includes(root)) {
     throw new Error(`Thư mục '${root}' không được phép. Chỉ chấp nhận: ${allowedRoots.join(', ')}`);

@@ -1,0 +1,28 @@
+export type Screen =
+  | "login"
+  | "dashboard"
+  | "tasks"
+  | "reports"
+  | "progress"
+  | "ai-validation"
+  | "analytics"
+  | "data-repository"
+  | "ai-assistant"
+  | "notifications"
+  | "administration"
+  | "profile"
+  | "village-dashboard"
+  | "ai-command-center"
+  | "ai-chatbot"
+  | "report-details"
+  | "report-generator"
+  | "user-management"
+  | "activity-history"
+  | "citizen-declaration"
+  | "weather-alerts"
+  | "service-rating"
+  | "staff-rating"
+  | "data-entry"
+  | "data-review-workspace";
+
+export type UserRole = "official" | "village-head" | "citizen";

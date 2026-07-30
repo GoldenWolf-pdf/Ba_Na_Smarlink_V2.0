@@ -34,7 +34,7 @@ const getHamletsByVillage = async (villageId) => {
 };
 
 const getAllTasks = async (user) => {
-  // ADMIN sees all tasks. COMMUNE_OFFICER/HAMLET_OFFICER see only their village tasks.
+  // ADMIN sees all tasks. COMMUNE_OFFICER/COMMUNE_STAFF/HAMLET_OFFICER see only their village tasks.
   // HAMLET_OFFICER cannot see DRAFT tasks (only IN_PROGRESS and beyond).
   const where = { deletedAt: null };
 
@@ -44,9 +44,15 @@ const getAllTasks = async (user) => {
     }
   }
 
-  // HAMLET_OFFICER should not see DRAFT tasks
+  // HAMLET_OFFICER should not see DRAFT tasks, and only tasks assigned to them
   if (user.role.code === 'HAMLET_OFFICER') {
     where.status = { not: 'DRAFT' };
+    if (user.hamletId) {
+      where.OR = [
+        { assignedHamlets: { none: {} } },
+        { assignedHamlets: { some: { id: user.hamletId } } }
+      ];
+    }
   }
 
   return await prisma.reportTask.findMany({
@@ -67,6 +73,17 @@ const getTaskById = async (id, user) => {
   if (user.role.code !== 'ADMIN') {
     if (user.villageId) {
       where.villageId = user.villageId;
+    }
+  }
+
+  // HAMLET_OFFICER should not see DRAFT tasks, and only tasks assigned to them
+  if (user.role.code === 'HAMLET_OFFICER') {
+    where.status = { not: 'DRAFT' };
+    if (user.hamletId) {
+      where.OR = [
+        { assignedHamlets: { none: {} } },
+        { assignedHamlets: { some: { id: user.hamletId } } }
+      ];
     }
   }
 
@@ -118,7 +135,9 @@ const createTask = async (data, assignedHamletIds, userId) => {
         for (const u of usersToNotify) {
           await createNotification({
             userId: u.id,
+            reportTaskId: task.id,
             type: 'TASK_ASSIGNED',
+            channel: 'IN_APP',
             title: 'Nhiệm vụ báo cáo mới',
             content: `Bạn được phân công nhiệm vụ: ${task.title}`
           });
@@ -219,6 +238,131 @@ const deleteAttachment = async (taskId, attachmentId, user) => {
   await logActivity(user.id, 'DELETE_TASK_ATTACHMENT', taskId, attachment, null);
 };
 
+const getTaskWorkspaceData = async (id, user) => {
+  const task = await getTaskById(id, user);
+  if (!task) throw new Error('Không tìm thấy nhiệm vụ báo cáo hoặc không có quyền.');
+
+  let targetHamlets = task.assignedHamlets;
+  if (!targetHamlets || targetHamlets.length === 0) {
+    targetHamlets = await prisma.hamlet.findMany({
+      where: { villageId: task.villageId },
+      select: { id: true, name: true, code: true }
+    });
+  }
+
+  const submissions = await prisma.reportSubmission.findMany({
+    where: { reportTaskId: id },
+    include: {
+      aiValidation: true,
+      submittedUser: { select: { fullName: true } },
+      attachments: true
+    }
+  });
+
+  const hamletsData = await Promise.all(targetHamlets.map(async (hamlet) => {
+    const submission = submissions.find(s => s.hamletId === hamlet.id);
+    let formData = null;
+    let history = [];
+
+    if (submission) {
+      // Load formData from R2
+      const dataAttachment = submission.attachments.find(a => a.mimeType === 'application/json' && a.fileName === 'form_data.json');
+      if (dataAttachment) {
+        try {
+          const buffer = await storageService.getFileBuffer(dataAttachment.storageKey);
+          formData = JSON.parse(buffer.toString('utf-8'));
+        } catch (err) {
+          console.error(`Error reading form data for submission ${submission.id}:`, err.message);
+        }
+      }
+
+      // Load History
+      const logs = await prisma.activityLog.findMany({
+        where: {
+          entityName: 'ReportSubmission',
+          entityId: submission.id,
+          action: { in: ['SUBMIT_REPORT', 'PROPOSE_EDIT', 'APPROVE'] }
+        },
+        include: { user: { select: { fullName: true } } },
+        orderBy: { createdAt: 'desc' }
+      });
+      history = logs.map(l => ({
+        id: l.id,
+        action: l.action,
+        user: l.user?.fullName || 'System',
+        createdAt: l.createdAt,
+        data: l.afterData
+      }));
+    }
+
+    return {
+      hamletId: hamlet.id,
+      hamletName: hamlet.name,
+      status: submission ? submission.status : 'NOT_SUBMITTED',
+      submissionId: submission ? submission.id : null,
+      submittedAt: submission ? submission.submittedAt : null,
+      submittedBy: submission?.submittedUser?.fullName || null,
+      aiValidation: submission ? submission.aiValidation : null,
+      formData: formData,
+      history: history
+    };
+  }));
+
+  return { task, hamlets: hamletsData };
+};
+
+const reviewSubmission = async (taskId, submissionId, user, actionType, errorType, comment) => {
+  if (user.role.code !== 'COMMUNE_OFFICER' && user.role.code !== 'ADMIN') {
+    throw new Error('Chỉ Cán bộ xã mới có quyền duyệt báo cáo.');
+  }
+
+  const submission = await prisma.reportSubmission.findUnique({
+    where: { id: submissionId, reportTaskId: taskId },
+    include: { submittedUser: true, reportTask: true, hamlet: true }
+  });
+
+  if (!submission) {
+    throw new Error('Không tìm thấy báo cáo.');
+  }
+
+  let newStatus = submission.status;
+  if (actionType === 'APPROVE') {
+    newStatus = 'VALID';
+  } else if (actionType === 'REJECT') {
+    newStatus = 'NEEDS_REVISION';
+  }
+
+  const updatedSubmission = await prisma.reportSubmission.update({
+    where: { id: submissionId },
+    data: { status: newStatus }
+  });
+
+  // Log activity
+  const afterData = { errorType, comment };
+  await logActivity(user.id, actionType === 'APPROVE' ? 'APPROVE' : 'PROPOSE_EDIT', submissionId, null, afterData);
+
+  // Send Notification
+  try {
+    const actionLabel = actionType === 'APPROVE' ? 'được duyệt' : 'cần chỉnh sửa';
+    const content = actionType === 'APPROVE' 
+      ? `Báo cáo "${submission.reportTask.title}" của thôn ${submission.hamlet.name} đã được phê duyệt.`
+      : `Báo cáo "${submission.reportTask.title}" cần chỉnh sửa.\nLý do: ${errorType} - ${comment}`;
+
+    await createNotification({
+      userId: submission.submittedUser.id,
+      reportTaskId: taskId,
+      type: actionType === 'APPROVE' ? 'REPORT_APPROVED' : 'REPORT_REJECTED',
+      channel: 'IN_APP',
+      title: `Báo cáo ${actionLabel}`,
+      content: content
+    });
+  } catch (error) {
+    console.error('Lỗi khi gửi thông báo duyệt:', error);
+  }
+
+  return updatedSubmission;
+};
+
 module.exports = {
   getHamletsByVillage,
   getAllTasks,
@@ -227,5 +371,7 @@ module.exports = {
   updateTask,
   softDeleteTask,
   uploadAttachment,
-  deleteAttachment
+  deleteAttachment,
+  getTaskWorkspaceData,
+  reviewSubmission
 };

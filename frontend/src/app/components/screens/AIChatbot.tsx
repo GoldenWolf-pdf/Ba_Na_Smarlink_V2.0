@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { Bot, Send, Copy, Lightbulb, Sparkles } from "lucide-react";
+import { API_BASE_URL } from "@/config/api";
+import { Bot, Send, Copy, Lightbulb, Sparkles, Folder, File, X, Search, FileText, Image as ImageIcon } from "lucide-react";
 
 const suggestions = [
   "Thôn nào chưa nộp báo cáo?",
@@ -34,6 +35,57 @@ export function AIChatbot() {
     scrollToBottom();
   }, [messages, isLoading]);
 
+  // Data Repository Popup State
+  const [showRepoPopup, setShowRepoPopup] = useState(false);
+  const [repoFiles, setRepoFiles] = useState<any[]>([]);
+  const [repoSearch, setRepoSearch] = useState("");
+
+  const fetchRepoFiles = async () => {
+    try {
+      const token = localStorage.getItem("access_token");
+      const res = await fetch(`${API_BASE_URL}/api/data-repository/files`, {
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setRepoFiles(data.files || []);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleOpenRepo = () => {
+    setShowRepoPopup(true);
+    fetchRepoFiles();
+  };
+
+  const handleAttachRepoFile = async (file: any) => {
+    setShowRepoPopup(false);
+    setIsLoading(true);
+    try {
+      const token = localStorage.getItem("access_token");
+      const res = await fetch(`${API_BASE_URL}/api/ai/chat/ingest`, {
+        method: "POST",
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ attachmentId: file.id })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMessages(prev => [...prev, { role: "ai", text: `Đã nạp thành công tài liệu từ Kho dữ liệu: **${file.fileName || file.name}** (${data.result?.chunks || 0} chunks). Bạn có thể hỏi bất kỳ thông tin nào về tài liệu này!`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
+      } else {
+        alert("Lỗi khi nạp tài liệu từ Kho dữ liệu.");
+      }
+    } catch(err) {
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const sendMessage = async (text: string) => {
     if (!text.trim() || isLoading) return;
 
@@ -46,7 +98,7 @@ export function AIChatbot() {
 
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/chat/message`, {
+      const res = await fetch(`${API_BASE_URL}/api/ai/chat/message`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -218,6 +270,38 @@ export function AIChatbot() {
         {/* Input */}
         <div className="p-4 sm:px-6 sm:py-4 border-t flex-shrink-0" style={{ borderColor: "#E5E7EB", background: "white" }}>
           <div className="flex items-end gap-3 max-w-4xl mx-auto relative">
+            <label className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center flex-shrink-0 transition-all hover:bg-gray-200 cursor-pointer" style={{ background: "#F3F4F6", color: "#6B7280" }} title="Tải tài liệu lên từ máy">
+              <span className="text-xl font-bold">+</span>
+              <input type="file" className="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx" onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setIsLoading(true);
+                try {
+                  const token = localStorage.getItem("access_token");
+                  const formData = new FormData();
+                  formData.append("file", file);
+                  const res = await fetch(`${API_BASE_URL}/api/ai/chat/upload-context`, {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${token}` },
+                    body: formData
+                  });
+                  if (res.ok) {
+                    const data = await res.json();
+                    setMessages(prev => [...prev, { role: "ai", text: `Đã nạp thành công tài liệu: **${file.name}** (${data.result.chunks} chunks). Bạn có thể hỏi bất kỳ thông tin nào về tài liệu này!`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
+                  } else {
+                    alert("Lỗi khi tải tài liệu lên.");
+                  }
+                } catch(err) { console.error(err); } finally { setIsLoading(false); }
+              }} />
+            </label>
+            <button 
+              onClick={handleOpenRepo}
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center flex-shrink-0 transition-all hover:bg-gray-200" 
+              style={{ background: "#F3F4F6", color: "#6B7280" }} 
+              title="Mở từ Kho dữ liệu"
+            >
+              <Folder size={20} />
+            </button>
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -250,6 +334,66 @@ export function AIChatbot() {
           </div>
         </div>
       </div>
+
+      {/* Repo Files Popup */}
+      {showRepoPopup && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b border-gray-100 bg-gray-50/50">
+              <div className="flex items-center gap-2 text-gray-900 font-semibold">
+                <Folder size={18} className="text-pink-600" />
+                Mở từ Kho dữ liệu
+              </div>
+              <button onClick={() => setShowRepoPopup(false)} className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100">
+                <X size={18} />
+              </button>
+            </div>
+            
+            <div className="p-4 border-b border-gray-100">
+              <div className="relative">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input 
+                  type="text" 
+                  placeholder="Tìm kiếm tài liệu..." 
+                  value={repoSearch}
+                  onChange={(e) => setRepoSearch(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pink-500 transition-colors"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-y-auto p-2" style={{ maxHeight: '400px' }}>
+              {repoFiles.length === 0 ? (
+                <div className="text-center text-gray-500 py-8 text-sm">Chưa có tài liệu nào trong kho.</div>
+              ) : (
+                <div className="space-y-1">
+                  {repoFiles
+                    .filter(f => (f.fileName || f.name || "").toLowerCase().includes(repoSearch.toLowerCase()))
+                    .map((file, i) => (
+                    <button 
+                      key={i}
+                      onClick={() => handleAttachRepoFile(file)}
+                      className="w-full flex items-center gap-3 p-3 hover:bg-gray-50 rounded-xl transition-colors text-left group"
+                    >
+                      <div className="w-10 h-10 rounded-lg bg-pink-50 flex items-center justify-center text-pink-600 flex-shrink-0 group-hover:bg-pink-100 transition-colors">
+                        <FileText size={18} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-sm text-gray-900 truncate">{file.fileName || file.name}</div>
+                        <div className="text-xs text-gray-500 flex gap-2 mt-0.5">
+                          <span>{new Date(file.createdAt || Date.now()).toLocaleDateString('vi-VN')}</span>
+                          <span>•</span>
+                          <span>{file.fileSize ? (file.fileSize / 1024).toFixed(1) + ' KB' : 'Unknown'}</span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

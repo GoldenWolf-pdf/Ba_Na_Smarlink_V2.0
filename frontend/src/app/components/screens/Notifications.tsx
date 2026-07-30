@@ -1,7 +1,8 @@
 import { Bell, CheckCircle, AlertTriangle, Filter } from "lucide-react";
 import { useState, useEffect } from "react";
+import { API_BASE_URL } from "@/config/api";
 
-type UserRole = "official" | "village-head" | "citizen";
+import { UserRole } from "@/app/types";
 
 interface NotificationsProps {
   userRole?: UserRole;
@@ -32,7 +33,7 @@ export function Notifications({ userRole = "official" }: NotificationsProps) {
   const fetchNotifications = async () => {
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications`, {
+      const res = await fetch(`${API_BASE_URL}/api/notifications`, {
         headers: { "Authorization": `Bearer ${token}` }
       });
       if (res.ok) {
@@ -58,7 +59,7 @@ export function Notifications({ userRole = "official" }: NotificationsProps) {
     if (!canMarkRead) return;
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/${id}/read`, {
+      const res = await fetch(`${API_BASE_URL}/api/notifications/${id}/read`, {
         method: "PUT",
         headers: { "Authorization": `Bearer ${token}` }
       });
@@ -74,7 +75,7 @@ export function Notifications({ userRole = "official" }: NotificationsProps) {
     if (!canMarkRead || unreadCount === 0) return;
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/read-all`, {
+      const res = await fetch(`${API_BASE_URL}/api/notifications/read-all`, {
         method: "PUT",
         headers: { "Authorization": `Bearer ${token}` }
       });

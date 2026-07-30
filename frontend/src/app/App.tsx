@@ -7,6 +7,7 @@ import { Breadcrumb } from "./components/Breadcrumb";
 import { OnboardingTour } from "./components/OnboardingTour";
 import { ToastProvider } from "./components/Toast";
 import { Login } from "./components/screens/Login";
+import { API_BASE_URL } from "@/config/api";
 import { Dashboard } from "./components/screens/Dashboard";
 import { TaskManagement } from "./components/screens/TaskManagement";
 import { AIValidation } from "./components/screens/AIValidation";
@@ -25,17 +26,10 @@ import { WeatherAlerts } from "./components/screens/WeatherAlerts";
 import { ServiceRating } from "./components/screens/ServiceRating";
 import { StaffRating } from "./components/screens/StaffRating";
 import { DataEntryPage } from "./components/screens/DataEntryPage";
+import { DataReviewWorkspace } from "./components/screens/DataReviewWorkspace";
 import { AccountProfile } from "./components/screens/AccountProfile";
 
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history" | "citizen-declaration"
-  | "weather-alerts" | "service-rating" | "staff-rating" | "data-entry";
-
-type UserRole = "official" | "village-head" | "citizen";
+import { Screen, UserRole } from "@/app/types";
 
 const mapRole = (code: string): UserRole => {
   if (code === "HAMLET_OFFICER") return "village-head";
@@ -47,23 +41,37 @@ export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   const [userRole, setUserRole] = useState<UserRole>("official");
+  const [currentUser, setCurrentUser] = useState<any>(null);
   const [showTour, setShowTour] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
 
   useEffect(() => {
+    const cached = localStorage.getItem("user_info");
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        setCurrentUser(parsed);
+        setUserRole(mapRole(parsed.role?.code));
+      } catch (e) {}
+    }
+
     const token = localStorage.getItem("access_token");
     if (token) {
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/auth/me`, {
+      fetch(`${API_BASE_URL}/api/auth/me`, {
         headers: { "Authorization": `Bearer ${token}` }
       })
       .then(res => res.json())
       .then(data => {
         if (data.user) {
           setIsLoggedIn(true);
+          setCurrentUser(data.user);
+          localStorage.setItem("user_info", JSON.stringify(data.user));
           setUserRole(mapRole(data.user.role.code));
           setCurrentScreen("dashboard");
         } else {
           localStorage.removeItem("access_token");
+          localStorage.removeItem("user_info");
+          setCurrentUser(null);
         }
       })
       .catch(() => {})
@@ -75,8 +83,12 @@ export default function App() {
 
   const handleLogin = (data: { token: string; user: any }) => {
     localStorage.setItem("access_token", data.token);
+    if (data.user) {
+      localStorage.setItem("user_info", JSON.stringify(data.user));
+      setCurrentUser(data.user);
+      setUserRole(mapRole(data.user.role?.code));
+    }
     setIsLoggedIn(true);
-    setUserRole(mapRole(data.user.role.code));
     setCurrentScreen("dashboard");
     // Show tour for first login (demo: always show)
     setTimeout(() => setShowTour(true), 500);
@@ -84,17 +96,19 @@ export default function App() {
 
   const handleLogout = () => {
     localStorage.removeItem("access_token");
+    localStorage.removeItem("user_info");
+    setCurrentUser(null);
     setIsLoggedIn(false);
     setCurrentScreen("login");
     setUserRole("official");
     // Call backend logout
-    fetch(`${import.meta.env.VITE_API_BASE_URL}/api/auth/logout`, { method: "POST" }).catch(() => {});
+    fetch(`${API_BASE_URL}/api/auth/logout`, { method: "POST" }).catch(() => {});
   };
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
-  const handleNavigate = (screen: Screen, params?: any) => {
-    setCurrentScreen(screen);
+  const handleNavigate = (screen: string | Screen, params?: any) => {
+    setCurrentScreen(screen as Screen);
     if (params?.taskId) {
       setSelectedTaskId(params.taskId);
     }
@@ -127,7 +141,7 @@ export default function App() {
       case "ai-validation":
         return <AIValidation onNavigate={handleNavigate} />;
       case "progress":
-        return <ProgressTracking onNavigate={handleNavigate} />;
+        return <ProgressTracking onNavigate={handleNavigate} userRole={userRole} />;
       case "analytics":
         return <Analytics />;
       case "ai-command-center":
@@ -152,7 +166,9 @@ export default function App() {
       case "profile":
         return <AccountProfile />;
       case "data-entry":
-        return <DataEntryPage onNavigate={handleNavigate} />;
+        return <DataEntryPage onNavigate={handleNavigate} taskId={selectedTaskId} />;
+      case "data-review-workspace":
+        return <DataReviewWorkspace onNavigate={handleNavigate} taskId={selectedTaskId} />;
       case "citizen-declaration":
         return <CitizenDeclaration />;
       case "weather-alerts":
@@ -176,10 +192,11 @@ export default function App() {
           currentScreen={currentScreen}
           onNavigate={handleNavigate}
           userRole={userRole}
+          currentUser={currentUser}
           onLogout={handleLogout}
         />
 
-        <TopNav onNavigate={handleNavigate} userRole={userRole} onLogout={handleLogout} />
+        <TopNav onNavigate={handleNavigate} userRole={userRole} currentUser={currentUser} onLogout={handleLogout} />
 
         <main
           className={currentScreen === "ai-chatbot" ? "flex flex-col overflow-hidden" : "min-h-screen"}
@@ -203,29 +220,91 @@ export default function App() {
 
         {/* Floating AI Button */}
         {currentScreen !== "ai-chatbot" && currentScreen !== "ai-command-center" && userRole !== "citizen" && (
-          <button
-            onClick={() => handleNavigate("ai-chatbot")}
-            className="fixed bottom-6 right-6 w-14 h-14 rounded-2xl flex items-center justify-center shadow-xl transition-all duration-200 z-40"
-            style={{
-              background: "linear-gradient(135deg, #BE185D, #EC4899)",
-              boxShadow: "0 8px 24px rgba(190,24,93,0.4)",
+          <div
+            className="fixed z-40"
+            style={{ 
+              right: '24px', 
+              top: localStorage.getItem('ai_btn_top') || 'auto',
+              bottom: localStorage.getItem('ai_btn_top') ? 'auto' : '24px', 
+              cursor: 'grab', 
+              touchAction: 'none',
             }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-2px) scale(1.05)";
-              (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 12px 32px rgba(190,24,93,0.55)";
+            onMouseDown={(e) => {
+              const el = e.currentTarget;
+              el.style.cursor = 'grabbing';
+              let startY = e.clientY;
+              const rect = el.getBoundingClientRect();
+              const startTop = rect.top;
+              let hasDragged = false;
+              
+              const onMouseMove = (moveEvent: MouseEvent) => {
+                const dy = moveEvent.clientY - startY;
+                if (Math.abs(dy) > 3) {
+                  hasDragged = true;
+                  // Set a global window flag that we are dragging
+                  (window as any).isAiBtnDragging = true;
+                }
+                
+                let newTop = startTop + dy;
+                // Constraints
+                if (newTop < 80) newTop = 80;
+                if (newTop > window.innerHeight - 80) newTop = window.innerHeight - 80;
+                
+                el.style.bottom = 'auto';
+                el.style.top = `${newTop}px`;
+              };
+              
+              const onMouseUp = () => {
+                el.style.cursor = 'grab';
+                if (hasDragged) {
+                  localStorage.setItem('ai_btn_top', el.style.top);
+                  // clear the drag flag after a short delay so onClick is blocked
+                  setTimeout(() => {
+                    (window as any).isAiBtnDragging = false;
+                  }, 50);
+                }
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+              };
+              
+              window.addEventListener('mousemove', onMouseMove);
+              window.addEventListener('mouseup', onMouseUp);
             }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.transform = "translateY(0) scale(1)";
-              (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 8px 24px rgba(190,24,93,0.4)";
+            onClickCapture={(e) => {
+              if ((window as any).isAiBtnDragging) {
+                e.stopPropagation();
+                e.preventDefault();
+              }
             }}
-            title="Mở AI Trợ lý"
           >
-            <Bot size={24} className="text-white" />
-            <span
-              className="absolute top-0 right-0 w-3 h-3 rounded-full border-2 border-white"
-              style={{ background: "#10B981", transform: "translate(20%, -20%)" }}
-            />
-          </button>
+            <button
+              onClick={() => {
+                if (!(window as any).isAiBtnDragging) {
+                  handleNavigate("ai-chatbot");
+                }
+              }}
+              className="w-14 h-14 rounded-2xl flex items-center justify-center shadow-xl transition-all duration-200"
+              style={{
+                background: "linear-gradient(135deg, #BE185D, #EC4899)",
+                boxShadow: "0 8px 24px rgba(190,24,93,0.4)",
+              }}
+              onMouseEnter={(e) => {
+                (e.currentTarget as HTMLButtonElement).style.transform = "scale(1.05)";
+                (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 12px 32px rgba(190,24,93,0.55)";
+              }}
+              onMouseLeave={(e) => {
+                (e.currentTarget as HTMLButtonElement).style.transform = "scale(1)";
+                (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 8px 24px rgba(190,24,93,0.4)";
+              }}
+              title="Mở AI Trợ lý"
+            >
+              <Bot size={24} className="text-white" />
+              <span
+                className="absolute top-0 right-0 w-3 h-3 rounded-full border-2 border-white"
+                style={{ background: "#10B981", transform: "translate(20%, -20%)" }}
+              />
+            </button>
+          </div>
         )}
 
 

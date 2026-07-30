@@ -149,6 +149,34 @@ const deleteAttachment = async (req, res) => {
   }
 };
 
+const getWorkspace = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const data = await reportTaskService.getTaskWorkspaceData(id, req.user);
+    res.status(200).json(data);
+  } catch (error) {
+    console.error('Lỗi khi lấy dữ liệu Workspace:', error);
+    res.status(500).json({ error: error.message || 'Lỗi máy chủ nội bộ' });
+  }
+};
+
+const reviewSubmission = async (req, res) => {
+  try {
+    const { id, submissionId } = req.params;
+    const { action, errorType, comment } = req.body;
+    
+    if (!action || (action !== 'APPROVE' && action !== 'REJECT')) {
+      return res.status(400).json({ error: 'Action không hợp lệ' });
+    }
+
+    const updated = await reportTaskService.reviewSubmission(id, submissionId, req.user, action, errorType, comment);
+    res.status(200).json(updated);
+  } catch (error) {
+    console.error('Lỗi khi duyệt báo cáo:', error);
+    res.status(500).json({ error: error.message || 'Lỗi máy chủ nội bộ' });
+  }
+};
+
 module.exports = {
   getAllTasks,
   getHamlets,
@@ -157,5 +185,7 @@ module.exports = {
   updateTask,
   deleteTask,
   uploadAttachment,
-  deleteAttachment
+  deleteAttachment,
+  getWorkspace,
+  reviewSubmission
 };

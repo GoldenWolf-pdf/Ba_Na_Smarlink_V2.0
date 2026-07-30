@@ -1,19 +1,13 @@
 import { Search, Bell, MessageSquare, ChevronDown, Sun, Settings, LogOut, User, X } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
+import { API_BASE_URL } from "@/config/api";
 
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history" | "citizen-declaration"
-  | "weather-alerts" | "service-rating" | "staff-rating" | "data-entry";
-
-type UserRole = "official" | "village-head" | "citizen";
+import { Screen, UserRole } from "@/app/types";
 
 interface TopNavProps {
   onNavigate: (screen: Screen) => void;
   userRole: UserRole;
+  currentUser?: any;
   onLogout: () => void;
 }
 
@@ -62,14 +56,22 @@ const statusColors: Record<string, { color: string; bg: string }> = {
   "Đã duyệt": { color: "#6B7280", bg: "#F3F4F6" },
 };
 
-export function TopNav({ onNavigate, userRole, onLogout }: TopNavProps) {
+export function TopNav({ onNavigate, userRole, currentUser, onLogout }: TopNavProps) {
   const [searchValue, setSearchValue] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const searchRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const user = roleInfo[userRole];
+  const fallbackUser = roleInfo[userRole];
+
+  const userName = currentUser?.fullName || fallbackUser.name;
+  const userRoleTitle = currentUser?.hamlet?.name
+    ? `Tổ trưởng ${currentUser.hamlet.name}`
+    : (currentUser?.role?.name || fallbackUser.role);
+  const userInitials = currentUser?.fullName
+    ? currentUser.fullName.split(' ').pop()?.charAt(0).toUpperCase() || 'U'
+    : fallbackUser.initials;
 
   const filteredSuggestions = searchValue.length > 0
     ? searchSuggestions.filter(
@@ -93,7 +95,7 @@ export function TopNav({ onNavigate, userRole, onLogout }: TopNavProps) {
     const fetchUnreadCount = async () => {
       try {
         const token = localStorage.getItem("access_token");
-        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/unread-count`, {
+        const res = await fetch(`${API_BASE_URL}/api/notifications/unread-count`, {
           headers: { "Authorization": `Bearer ${token}` }
         });
         if (res.ok) {
@@ -131,13 +133,13 @@ export function TopNav({ onNavigate, userRole, onLogout }: TopNavProps) {
         <Sun size={17} style={{ color: "#F59E0B" }} />
         <div>
           <span style={{ color: "#6B7280", fontSize: "13px" }}>Xin chào, </span>
-          <span style={{ color: "#111827", fontSize: "13px", fontWeight: 600 }}>{user.name}</span>
+          <span style={{ color: "#111827", fontSize: "13px", fontWeight: 600 }}>{userName}</span>
         </div>
         <span
           className="px-2 py-0.5 rounded-full"
-          style={{ background: user.badge.bg, color: user.badge.color, fontSize: "12px", fontWeight: 600 }}
+          style={{ background: fallbackUser.badge.bg, color: fallbackUser.badge.color, fontSize: "12px", fontWeight: 600 }}
         >
-          {user.role}
+          {userRoleTitle}
         </span>
       </div>
 
@@ -274,13 +276,13 @@ export function TopNav({ onNavigate, userRole, onLogout }: TopNavProps) {
           >
             <div
               className="w-9 h-9 rounded-full flex items-center justify-center"
-              style={{ background: user.avatar, color: "white", fontSize: "12px", fontWeight: 700, flexShrink: 0 }}
+              style={{ background: fallbackUser.avatar, color: "white", fontSize: "12px", fontWeight: 700, flexShrink: 0 }}
             >
-              {user.initials}
+              {userInitials}
             </div>
             <div className="hidden md:block" style={{ textAlign: "left" }}>
-              <div style={{ color: "#111827", fontSize: "13px", fontWeight: 600, lineHeight: 1.2 }}>{user.name}</div>
-              <div style={{ color: "#9CA3AF", fontSize: "11px" }}>{user.role}</div>
+              <div style={{ color: "#111827", fontSize: "13px", fontWeight: 600, lineHeight: 1.2 }}>{userName}</div>
+              <div style={{ color: "#9CA3AF", fontSize: "11px" }}>{userRoleTitle}</div>
             </div>
             <ChevronDown
               size={13}
@@ -307,8 +309,8 @@ export function TopNav({ onNavigate, userRole, onLogout }: TopNavProps) {
               animation: "dropDown 0.2s ease",
             }}>
               <div style={{ padding: "12px 16px", borderBottom: "1px solid #F3F4F6" }}>
-                <div style={{ color: "#111827", fontSize: "13px", fontWeight: 600 }}>{user.name}</div>
-                <div style={{ color: "#9CA3AF", fontSize: "12px" }}>{user.role}</div>
+                <div style={{ color: "#111827", fontSize: "13px", fontWeight: 600 }}>{userName}</div>
+                <div style={{ color: "#9CA3AF", fontSize: "12px" }}>{userRoleTitle}</div>
               </div>
               {([
                 { label: "Hồ sơ cá nhân", icon: User, screen: "profile" as Screen },

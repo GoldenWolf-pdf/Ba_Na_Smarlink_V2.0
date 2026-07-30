@@ -1,15 +1,12 @@
 import { useState, useEffect } from "react";
+import { API_BASE_URL } from "@/config/api";
 import { Clock, CheckCircle, Send, ThumbsUp, Calendar, Brain } from "lucide-react";
 
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history";
+import { Screen, UserRole } from "@/app/types";
 
 interface ProgressTrackingProps {
   onNavigate: (screen: Screen) => void;
+  userRole?: UserRole;
 }
 
 interface ProgressCard {
@@ -32,7 +29,7 @@ const columns = [
   { id: "approved", label: "Đã phê duyệt", color: "#10B981", bg: "#ECFDF5", icon: ThumbsUp },
 ];
 
-export function ProgressTracking({ onNavigate }: ProgressTrackingProps) {
+export function ProgressTracking({ onNavigate, userRole }: ProgressTrackingProps) {
   const [villageData, setVillageData] = useState<ProgressCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -40,7 +37,7 @@ export function ProgressTracking({ onNavigate }: ProgressTrackingProps) {
     const fetchProgress = async () => {
       try {
         const token = localStorage.getItem("access_token");
-        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/progress/board`, {
+        const res = await fetch(`${API_BASE_URL}/api/progress/board`, {
           headers: {
             "Authorization": `Bearer ${token}`
           }
@@ -78,6 +75,67 @@ export function ProgressTracking({ onNavigate }: ProgressTrackingProps) {
   const inProgressPct = totalCount > 0 ? (inProgressCount / totalCount) * 100 : 0;
   const notStartedPct = totalCount > 0 ? (notStartedCount / totalCount) * 100 : 0;
 
+  if (userRole === "village-head" || (userRole as string) === "hamlet") {
+    return (
+      <div className="p-6 space-y-6">
+        <div>
+          <h1 className="text-2xl" style={{ color: "#111827", fontWeight: 700 }}>
+            Tiến độ của Thôn
+          </h1>
+          <p style={{ color: "#6B7280", fontSize: "14px" }}>
+            Danh sách nhiệm vụ cần thực hiện
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          {villageData.length === 0 ? (
+            <div className="bg-white rounded-2xl p-8 text-center text-gray-500 shadow-sm border border-gray-100">
+              Không có nhiệm vụ nào.
+            </div>
+          ) : (
+            villageData.map(v => (
+              <div key={v.id} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex items-center justify-between transition-all hover:shadow-md">
+                <div className="flex-1">
+                  <div className="font-semibold text-lg text-gray-900 mb-1">{v.taskTitle}</div>
+                  <div className="flex gap-4 text-sm text-gray-500">
+                    <span className="flex items-center gap-1"><Calendar size={14}/> Hạn chót: {v.deadline}</span>
+                    {v.submitted && <span className="flex items-center gap-1"><Send size={14}/> Nộp: {v.submitted}</span>}
+                  </div>
+                  {v.score !== null && (
+                    <div className="mt-2 text-xs font-medium px-2 py-1 bg-green-50 text-green-700 rounded-lg inline-flex items-center gap-1">
+                      <Brain size={12}/> Điểm AI: {v.score}/100
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="w-24 bg-gray-100 h-2 rounded-full overflow-hidden">
+                    <div className="h-full bg-pink-600 transition-all" style={{ width: `${v.pct}%` }}/>
+                  </div>
+                  <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                    v.status === 'approved' ? 'bg-green-100 text-green-700' :
+                    v.status === 'submitted' ? 'bg-yellow-100 text-yellow-700' :
+                    v.status === 'in-progress' ? 'bg-pink-100 text-pink-700' :
+                    'bg-gray-100 text-gray-600'
+                  }`}>
+                    {v.status === 'approved' ? 'Đã duyệt' :
+                     v.status === 'submitted' ? 'Đã nộp' :
+                     v.status === 'in-progress' ? 'Đang thực hiện' : 'Chưa bắt đầu'}
+                  </span>
+                  <button 
+                    onClick={() => onNavigate("tasks")} 
+                    className="px-4 py-2 bg-pink-600 text-white text-sm font-medium rounded-xl hover:bg-pink-700 transition-colors"
+                  >
+                    Xem chi tiết
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -86,7 +144,7 @@ export function ProgressTracking({ onNavigate }: ProgressTrackingProps) {
             Theo dõi Tiến độ
           </h1>
           <p style={{ color: "#6B7280", fontSize: "14px" }}>
-            Kanban Board
+            Kanban Board (Cấp Xã)
           </p>
         </div>
         <div className="flex gap-3 items-center">
@@ -98,9 +156,9 @@ export function ProgressTracking({ onNavigate }: ProgressTrackingProps) {
           </div>
           <div
             className="px-3 py-1.5 rounded-xl text-sm font-medium"
-            style={{ background: "#FFFBEB", color: "#F59E0B" }}
+            style={{ background: "#FDF2F8", color: "#BE185D" }}
           >
-            {submittedCount} Đã nộp
+            {inProgressCount} Đang thực hiện
           </div>
           <div
             className="px-3 py-1.5 rounded-xl text-sm font-medium"
@@ -159,10 +217,7 @@ export function ProgressTracking({ onNavigate }: ProgressTrackingProps) {
                         (e.currentTarget as HTMLDivElement).style.transform = "translateY(0)";
                       }}
                     >
-                      <div className="font-medium text-sm mb-0.5" style={{ color: "#111827" }}>
-                        {v.hamletName}
-                      </div>
-                      <div className="text-xs mb-2 truncate" style={{ color: "#6B7280" }} title={v.taskTitle}>
+                      <div className="font-bold text-sm mb-2" style={{ color: "#111827" }} title={v.taskTitle}>
                         {v.taskTitle}
                       </div>
                       <div className="space-y-1.5">

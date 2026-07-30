@@ -23,15 +23,7 @@ import {
   UserCircle,
 } from "lucide-react";
 
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history" | "citizen-declaration"
-  | "weather-alerts" | "service-rating" | "staff-rating" | "data-entry";
-
-type UserRole = "official" | "village-head" | "citizen";
+import { Screen, UserRole } from "@/app/types";
 
 interface NavChild {
   id: Screen;
@@ -149,14 +141,23 @@ interface SidebarProps {
   currentScreen: Screen;
   onNavigate: (screen: Screen) => void;
   userRole: UserRole;
+  currentUser?: any;
   onLogout: () => void;
 }
 
-export function Sidebar({ currentScreen, onNavigate, userRole, onLogout }: SidebarProps) {
+export function Sidebar({ currentScreen, onNavigate, userRole, currentUser, onLogout }: SidebarProps) {
   const [openSections, setOpenSections] = useState<Set<string>>(new Set(["overview"]));
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const theme = roleColors[userRole];
+
+  const userName = currentUser?.fullName || theme.fullName;
+  const userRoleLabel = currentUser?.hamlet?.name
+    ? `Tổ trưởng ${currentUser.hamlet.name}`
+    : (currentUser?.role?.name || theme.label);
+  const userInitials = currentUser?.fullName
+    ? currentUser.fullName.split(' ').pop()?.charAt(0).toUpperCase() || 'U'
+    : theme.initials;
 
   const toggleSection = (sectionId: string) => {
     setOpenSections((prev) => {
@@ -354,13 +355,13 @@ export function Sidebar({ currentScreen, onNavigate, userRole, onLogout }: Sideb
             display: "flex", alignItems: "center", justifyContent: "center",
             color: "white", fontSize: "11px", fontWeight: 700, flexShrink: 0,
           }}>
-            {theme.initials}
+            {userInitials}
           </div>
           <div style={{ flex: 1, textAlign: "left", overflow: "hidden" }}>
             <div style={{ color: "white", fontSize: "12px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {theme.fullName}
+              {userName}
             </div>
-            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "11px" }}>{theme.label}</div>
+            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "11px" }}>{userRoleLabel}</div>
           </div>
           <ChevronRight
             size={14}

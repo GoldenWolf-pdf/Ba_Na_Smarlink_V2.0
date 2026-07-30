@@ -68,8 +68,11 @@ async function ingestFile(storageKey, originalName) {
 async function askQuestion(question) {
   const existingStore = store.loadStore();
   if (existingStore.length === 0) {
+    // Fallback to normal Gemini query if no file is explicitly uploaded
+    const prompt = `Bạn là AI Trợ lý thông minh của Ba Na SmartLink. Hãy trả lời thân thiện câu hỏi sau của người dùng (Nếu hỏi về dữ liệu mà bạn chưa có, hãy nhắc người dùng tải tài liệu lên).\n\nCâu hỏi: "${question}"`;
+    const answer = await gemini.generateAnswer(prompt);
     return {
-      answer: "Hệ thống chưa có dữ liệu. Vui lòng nạp tài liệu Excel hoặc PDF của bạn trước khi đặt câu hỏi.",
+      answer: answer,
       sources: []
     };
   }
@@ -80,8 +83,10 @@ async function askQuestion(question) {
   // Step 2: Similarity search (Hybrid: Cosine similarity + keyword score)
   const searchResults = store.search(queryEmbedding, question, config.TOP_K);
   if (searchResults.length === 0) {
+    const prompt = `Bạn là AI Trợ lý thông minh của Ba Na SmartLink. Hãy trả lời thân thiện câu hỏi sau của người dùng (Nếu hỏi về dữ liệu mà bạn chưa có, hãy nhắc người dùng tải tài liệu lên).\n\nCâu hỏi: "${question}"`;
+    const answer = await gemini.generateAnswer(prompt);
     return {
-      answer: "KHÔNG TÌM THẤY",
+      answer: answer,
       sources: []
     };
   }

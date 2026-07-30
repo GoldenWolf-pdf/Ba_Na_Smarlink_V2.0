@@ -1,12 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, Clock, Zap, Bot, Plus, Bell, FileText, Download, Send, MapPin, Brain, Maximize2, X } from "lucide-react";
 
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history";
+import { Screen } from "@/app/types";
 
 interface AICommandCenterProps {
   onNavigate: (screen: Screen) => void;

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { API_BASE_URL } from "@/config/api";
 import {
   Plus,
   Search,
@@ -32,14 +33,7 @@ import {
   AlertDialogTrigger,
 } from "../ui/alert-dialog";
 
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history" | "data-entry";
-
-type UserRole = "official" | "village-head" | "citizen";
+import { Screen, UserRole } from "@/app/types";
 
 interface TaskManagementProps {
   onNavigate: (screen: Screen, params?: any) => void;
@@ -68,7 +62,7 @@ export function TaskManagement({ onNavigate, userRole = "official" }: TaskManage
   const fetchTasks = async () => {
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/report-tasks`, {
+      const res = await fetch(`${API_BASE_URL}/api/report-tasks`, {
         headers: { "Authorization": `Bearer ${token}` }
       });
       if (res.ok) {
@@ -87,7 +81,7 @@ export function TaskManagement({ onNavigate, userRole = "official" }: TaskManage
   const handleDelete = async (id: string) => {
     try {
       const token = localStorage.getItem("access_token");
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/report-tasks/${id}`, {
+      const res = await fetch(`${API_BASE_URL}/api/report-tasks/${id}`, {
         method: "DELETE",
         headers: { "Authorization": `Bearer ${token}` }
       });
@@ -297,6 +291,14 @@ export function TaskManagement({ onNavigate, userRole = "official" }: TaskManage
                         </>
                       ) : (
                         <>
+                          <button
+                            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
+                            style={{ background: "#EFF6FF", border: "none", cursor: "pointer" }}
+                            title="Xem chi tiết báo cáo"
+                            onClick={() => onNavigate("data-review-workspace", { taskId: task.id })}
+                          >
+                            <Eye size={13} style={{ color: "#3B82F6" }} />
+                          </button>
                           <button
                             className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
                             style={{ background: "#F3F4F6", border: "none", cursor: "pointer" }}

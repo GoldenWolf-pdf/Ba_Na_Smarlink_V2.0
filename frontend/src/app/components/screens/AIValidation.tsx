@@ -1,15 +1,11 @@
 import { useState, useEffect } from "react";
+import { API_BASE_URL } from "@/config/api";
 import {
   CheckCircle, AlertTriangle, XCircle, RefreshCw, Brain,
-  FolderOpen, Loader2, FileSpreadsheet, ChevronRight, Sparkles, AlertOctagon
+  FolderOpen, Loader2, FileSpreadsheet, ChevronRight, Sparkles, AlertOctagon, UploadCloud, File
 } from "lucide-react";
 
-type Screen =
-  | "login" | "dashboard" | "tasks" | "reports" | "progress"
-  | "ai-validation" | "analytics" | "data-repository" | "ai-assistant"
-  | "notifications" | "administration" | "profile" | "village-dashboard"
-  | "ai-command-center" | "ai-chatbot" | "report-details" | "report-generator"
-  | "user-management" | "activity-history";
+import { Screen } from "@/app/types";
 
 interface AIValidationProps {
   onNavigate: (screen: Screen) => void;
@@ -19,10 +15,8 @@ const processingSteps = [
   "Khởi tạo tiến trình",
   "Tải dữ liệu báo cáo từ R2",
   "Phân tích cấu trúc dữ liệu",
-  "Chạy Rule Engine (10 quy tắc)",
-  "Kiểm tra tính nhất quán (Cross-report)",
-  "So sánh dữ liệu lịch sử",
-  "Phân tích bất thường",
+  "Chạy Rule Engine",
+  "Kiểm tra tính nhất quán",
   "Sinh nhận xét tổng hợp (Gemini AI)",
   "Hoàn thành",
 ];
@@ -33,6 +27,11 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
   const [phase, setPhase] = useState<Phase>("select");
   const [tasks, setTasks] = useState<any[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  
+  // Custom file upload state
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [customFileResult, setCustomFileResult] = useState<any>(null);
+  
   const [processingStep, setProcessingStep] = useState(0);
   const [processingDone, setProcessingDone] = useState(false);
   const [validationResult, setValidationResult] = useState<any>(null);
@@ -46,18 +45,15 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
   const fetchTasks = async () => {
     setLoadingTasks(true);
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/validation/tasks`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+      const token = localStorage.getItem('access_token');
+      const res = await fetch(`${API_BASE_URL}/api/ai/validation/tasks`, {
+        headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
         const data = await res.json();
-        setTasks(data.tasks);
-      } else {
-        const errorData = await res.json();
-        console.error("Lỗi tải tasks:", errorData);
+        // Lọc các task có ít nhất 4 thôn nộp
+        const filtered = data.tasks.filter((t: any) => t.submissionCount >= 4);
+        setTasks(filtered);
       }
     } catch (err) {
       console.error("Lỗi kết nối:", err);
@@ -66,28 +62,13 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
     }
   };
 
-  const startValidation = async () => {
+  const startTaskValidation = async () => {
     if (!selectedTaskId) return;
-    
     setPhase("processing");
-    setProcessingStep(0);
-    setProcessingDone(false);
-    setError(null);
-
-    // Bắt đầu tiến trình API
+    runFakeProgress();
     try {
-      const token = localStorage.getItem('token');
-      
-      // Fake progress steps while API is running
-      let currentStep = 0;
-      const progressInterval = setInterval(() => {
-        if (currentStep < processingSteps.length - 2) {
-          currentStep++;
-          setProcessingStep(currentStep);
-        }
-      }, 1000);
-
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/ai/validation`, {
+      const token = localStorage.getItem('access_token');
+      const res = await fetch(`${API_BASE_URL}/api/ai/validation`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -95,148 +76,183 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
         },
         body: JSON.stringify({ taskId: selectedTaskId })
       });
-
-      clearInterval(progressInterval);
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.error || 'Lỗi khi kiểm tra dữ liệu');
-      }
-
+      if (!res.ok) throw new Error('Lỗi khi kiểm tra dữ liệu');
       const data = await res.json();
       setValidationResult(data);
-      
-      setProcessingStep(processingSteps.length - 1);
-      setProcessingDone(true);
-      
-      setTimeout(() => setPhase("results"), 1000);
+      finishProgress();
     } catch (err: any) {
       setError(err.message);
       setPhase("select");
     }
   };
 
+  const startFileValidation = async () => {
+    if (!selectedFile) return;
+    setPhase("processing");
+    runFakeProgress();
+    try {
+      const token = localStorage.getItem('access_token');
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      const res = await fetch(`${API_BASE_URL}/api/ai/validation/file`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData
+      });
+      if (!res.ok) throw new Error('Lỗi kiểm tra file');
+      const data = await res.json();
+      setValidationResult({ ...data, isFile: true, fileName: selectedFile.name });
+      finishProgress();
+    } catch (err: any) {
+      setError(err.message);
+      setPhase("select");
+    }
+  };
+
+  let progressInterval: any;
+  const runFakeProgress = () => {
+    setProcessingStep(0);
+    setProcessingDone(false);
+    setError(null);
+    let step = 0;
+    progressInterval = setInterval(() => {
+      if (step < processingSteps.length - 2) {
+        step++;
+        setProcessingStep(step);
+      }
+    }, 1000);
+  };
+  
+  const finishProgress = () => {
+    clearInterval(progressInterval);
+    setProcessingStep(processingSteps.length - 1);
+    setProcessingDone(true);
+    setTimeout(() => setPhase("results"), 1000);
+  };
+
   if (phase === "select") {
     return (
-      <div className="p-6 space-y-6">
+      <div className="p-6 space-y-6 h-full flex flex-col">
         <div>
-          <h1 className="text-2xl" style={{ color: "#111827", fontWeight: 700 }}>
-            Kiểm tra Dữ liệu AI (Task-based)
-          </h1>
-          <p style={{ color: "#6B7280", fontSize: "14px" }}>
-            Chọn một nhiệm vụ để AI tự động kiểm tra tất cả các báo cáo thuộc nhiệm vụ đó.
-          </p>
+          <h1 className="text-2xl text-gray-900 font-bold">Kiểm tra Dữ liệu AI</h1>
+          <p className="text-sm text-gray-500 mt-1">Hệ thống hỗ trợ kiểm tra nhiệm vụ hàng loạt hoặc kiểm tra file độc lập</p>
         </div>
 
         {error && (
-          <div style={{ padding: 12, background: "#FEF2F2", color: "#EF4444", borderRadius: 8, fontSize: 14 }}>
+          <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm">
             Lỗi: {error}
           </div>
         )}
 
-        {/* Action Cards */}
-        <div style={{ background: "white", borderRadius: 20, padding: 24, border: "2px solid #F3F4F6", boxShadow: "0 1px 8px rgba(0,0,0,0.06)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
-            <div style={{ width: 48, height: 48, borderRadius: 12, background: "#F5F3FF", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <FolderOpen size={20} style={{ color: "#7C3AED" }} />
+        <div className="flex-1 grid grid-cols-2 gap-6 min-h-0">
+          {/* Panel Trái: Theo Nhiệm vụ */}
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-xl bg-purple-50 flex items-center justify-center">
+                <FolderOpen className="text-purple-600" size={24} />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">Kiểm tra theo Nhiệm vụ</h2>
+                <p className="text-sm text-gray-500">Chỉ hiển thị nhiệm vụ có đủ 4 thôn nộp</p>
+              </div>
             </div>
-            <div>
-              <h3 style={{ color: "#111827", fontWeight: 700, fontSize: "16px" }}>Nhiệm vụ khả dụng</h3>
-              <p style={{ color: "#6B7280", fontSize: "13px" }}>Các nhiệm vụ có báo cáo đã nộp</p>
-            </div>
-          </div>
 
-          {loadingTasks ? (
-            <div style={{ display: "flex", justifyContent: "center", padding: 20 }}>
-              <Loader2 size={24} style={{ animation: "spin 1s linear infinite", color: "#9CA3AF" }} />
-            </div>
-          ) : tasks.length === 0 ? (
-            <div style={{ textAlign: "center", color: "#6B7280", fontSize: 14, padding: 20 }}>
-              Không có nhiệm vụ nào cần kiểm tra.
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {tasks.map((task) => (
-                <button
-                  key={task.id}
-                  onClick={() => setSelectedTaskId(task.id)}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 12,
-                    padding: "12px 16px", borderRadius: 12,
-                    background: selectedTaskId === task.id ? "#FDF2F8" : "#F9FAFB",
-                    border: `1.5px solid ${selectedTaskId === task.id ? "#F9A8D4" : "#F3F4F6"}`,
-                    cursor: "pointer", fontFamily: "inherit", transition: "all 0.15s",
-                    textAlign: "left",
-                  }}
-                >
-                  <FileSpreadsheet size={18} style={{ color: selectedTaskId === task.id ? "#EC4899" : "#10B981", flexShrink: 0 }} />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ color: "#111827", fontSize: "14px", fontWeight: 600 }}>{task.title}</div>
-                    <div style={{ color: "#6B7280", fontSize: "12px", marginTop: 2 }}>
-                      {task.submissionCount} báo cáo / {task.totalHamlets} thôn
-                    </div>
-                  </div>
-                  {task.lastValidation && (
-                    <div style={{ textAlign: "right" }}>
-                      <span style={{ fontSize: "11px", color: "#9CA3AF" }}>Đã kiểm tra trước đây</span>
-                      <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", marginTop: 2 }}>
-                        <span style={{ fontSize: "10px", padding: "2px 6px", background: "#ECFDF5", color: "#10B981", borderRadius: 4 }}>
-                          {task.lastValidation.validCount} hợp lệ
-                        </span>
-                        {(task.lastValidation.warningCount > 0 || task.lastValidation.errorCount > 0) && (
-                           <span style={{ fontSize: "10px", padding: "2px 6px", background: "#FEF2F2", color: "#EF4444", borderRadius: 4 }}>
-                             {task.lastValidation.errorCount + task.lastValidation.warningCount} lỗi/cảnh báo
-                           </span>
-                        )}
+            <div className="flex-1 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
+              {loadingTasks ? (
+                <div className="flex justify-center p-8"><Loader2 className="animate-spin text-gray-400" /></div>
+              ) : tasks.length === 0 ? (
+                <div className="text-center text-gray-500 p-8 text-sm bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                  Chưa có nhiệm vụ nào đủ điều kiện (≥ 4 thôn đã nộp).
+                </div>
+              ) : (
+                tasks.map(task => (
+                  <button
+                    key={task.id}
+                    onClick={() => setSelectedTaskId(task.id)}
+                    className={`w-full text-left p-4 rounded-xl border transition-all ${
+                      selectedTaskId === task.id ? 'border-pink-300 bg-pink-50' : 'border-gray-100 bg-gray-50 hover:border-pink-200 hover:bg-pink-50/50'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <FileSpreadsheet size={20} className={selectedTaskId === task.id ? 'text-pink-600' : 'text-emerald-500'} />
+                      <div className="flex-1">
+                        <div className="font-semibold text-gray-900 text-sm">{task.title}</div>
+                        <div className="text-xs text-gray-500 mt-1">Tiến độ nộp: <span className="font-medium text-gray-700">{task.submissionCount}/{task.totalHamlets}</span> thôn</div>
                       </div>
                     </div>
-                  )}
-                </button>
-              ))}
+                  </button>
+                ))
+              )}
             </div>
-          )}
 
-          <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
-             <button
+            <div className="pt-6 mt-auto border-t border-gray-100">
+              <button
                 disabled={!selectedTaskId}
-                onClick={startValidation}
-                style={{
-                  display: "flex", alignItems: "center", gap: 8,
-                  padding: "10px 24px", borderRadius: 12,
-                  background: selectedTaskId ? "linear-gradient(135deg, #BE185D, #EC4899)" : "#E5E7EB",
-                  color: selectedTaskId ? "white" : "#9CA3AF",
-                  border: "none", cursor: selectedTaskId ? "pointer" : "not-allowed",
-                  fontWeight: 600, fontSize: "14px",
-                  boxShadow: selectedTaskId ? "0 4px 12px rgba(190,24,93,0.3)" : "none",
-                  transition: "all 0.2s"
-                }}
-             >
-                <Brain size={16} />
-                Bắt đầu Kiểm tra AI
-             </button>
-          </div>
-        </div>
-
-        {/* Info Card */}
-        <div style={{
-          background: "linear-gradient(135deg, #FDF2F8, #F5F3FF)",
-          borderRadius: 16, padding: "16px 20px",
-          border: "1px solid #F9A8D4",
-          display: "flex", alignItems: "flex-start", gap: 14,
-        }}>
-          <div style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: "linear-gradient(135deg, #BE185D, #EC4899)",
-            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-          }}>
-            <Brain size={18} style={{ color: "white" }} />
-          </div>
-          <div>
-            <div style={{ color: "#9D174D", fontWeight: 600, fontSize: "14px", marginBottom: 4 }}>
-              AI Kiểm tra tự động
+                onClick={startTaskValidation}
+                className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold transition-all ${
+                  selectedTaskId ? 'bg-gradient-to-r from-pink-600 to-pink-500 text-white shadow-lg shadow-pink-200 hover:opacity-90' : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                }`}
+              >
+                <Brain size={18} /> Bắt đầu kiểm tra AI (Nhiệm vụ)
+              </button>
             </div>
-            <div style={{ color: "#BE185D", fontSize: "13px", lineHeight: 1.6 }}>
-              AI sẽ kiểm tra toàn bộ dữ liệu báo cáo của nhiệm vụ. Nó phân tích tính nhất quán, phát hiện lỗi logic, so sánh giữa các thôn và dữ liệu lịch sử để đưa ra nhận xét tổng hợp.
+          </div>
+
+          {/* Panel Phải: Kiểm tra File Độc lập */}
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center">
+                <File className="text-blue-600" size={24} />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">Kiểm tra File Riêng lẻ</h2>
+                <p className="text-sm text-gray-500">Tải lên file Excel (.xlsx, .xls) để AI đánh giá</p>
+              </div>
+            </div>
+
+            <div className="flex-1 flex flex-col justify-center">
+              <label 
+                className={`w-full h-64 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-all ${
+                  selectedFile ? 'border-blue-400 bg-blue-50' : 'border-gray-300 bg-gray-50 hover:bg-gray-100'
+                }`}
+              >
+                <input 
+                  type="file" 
+                  className="hidden" 
+                  accept=".xlsx, .xls"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      setSelectedFile(e.target.files[0]);
+                    }
+                  }}
+                />
+                {selectedFile ? (
+                  <>
+                    <FileSpreadsheet size={48} className="text-blue-500 mb-4" />
+                    <div className="font-semibold text-gray-900">{selectedFile.name}</div>
+                    <div className="text-xs text-gray-500 mt-1">{(selectedFile.size / 1024).toFixed(1)} KB</div>
+                    <div className="mt-4 text-sm text-blue-600 font-medium">Nhấp để chọn file khác</div>
+                  </>
+                ) : (
+                  <>
+                    <UploadCloud size={48} className="text-gray-400 mb-4" />
+                    <div className="font-semibold text-gray-700">Kéo thả hoặc nhấp để tải lên</div>
+                    <div className="text-xs text-gray-500 mt-2">Hỗ trợ: .xlsx, .xls (Tối đa 10MB)</div>
+                  </>
+                )}
+              </label>
+            </div>
+
+            <div className="pt-6 mt-auto border-t border-gray-100">
+              <button
+                disabled={!selectedFile}
+                onClick={startFileValidation}
+                className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold transition-all ${
+                  selectedFile ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-200 hover:opacity-90' : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                }`}
+              >
+                <Sparkles size={18} /> Phân tích File
+              </button>
             </div>
           </div>
         </div>
@@ -244,7 +260,9 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
     );
   }
 
+  // Same Processing and Results phase as original, with minor updates to support file results
   if (phase === "processing") {
+    // ... logic processing cũ
     return (
       <div className="p-6 flex items-center justify-center" style={{ minHeight: "60vh" }}>
         <div style={{
@@ -254,7 +272,7 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
           <div style={{
             width: 72, height: 72, borderRadius: "50%",
             background: "linear-gradient(135deg, #BE185D, #EC4899)",
-            display: "flex", alignItems: "center", justifyContent: "center",
+            display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center",
             margin: "0 auto 20px",
             boxShadow: "0 8px 20px rgba(190,24,93,0.35)",
             animation: processingDone ? "none" : "pulse 1.5s ease infinite",
@@ -269,7 +287,7 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
             {processingDone ? "Kiểm tra hoàn thành!" : "AI đang phân tích..."}
           </h2>
           <p style={{ color: "#9CA3AF", fontSize: "13px", marginBottom: 28 }}>
-            Đang xử lý nhiệm vụ
+            Vui lòng chờ trong giây lát
           </p>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 24 }}>
@@ -328,166 +346,120 @@ export function AIValidation({ onNavigate }: AIValidationProps) {
     );
   }
 
-  // Results phase
-  const passCount = validationResult?.validCount || 0;
-  const warnCount = validationResult?.warningCount || 0;
-  const failCount = validationResult?.errorCount || 0;
-  const totalCount = validationResult?.totalReports || 0;
-
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl" style={{ color: "#111827", fontWeight: 700 }}>
-            Kết quả Kiểm tra AI
-          </h1>
-          <p style={{ color: "#6B7280", fontSize: "14px" }}>Nhiệm vụ: {validationResult?.taskTitle}</p>
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button
-            onClick={() => setPhase("select")}
-            style={{
-              display: "flex", alignItems: "center", gap: 6,
-              padding: "8px 16px", borderRadius: 10,
-              background: "#F3F4F6", border: "none", cursor: "pointer", fontFamily: "inherit",
-              color: "#374151", fontSize: "13px",
-            }}
-          >
-            <RefreshCw size={14} />
-            Kiểm tra nhiệm vụ khác
-          </button>
-          <button
-            onClick={() => onNavigate("tasks")}
-            style={{
-              display: "flex", alignItems: "center", gap: 6,
-              padding: "8px 16px", borderRadius: 10,
-              background: "linear-gradient(135deg, #BE185D, #EC4899)",
-              border: "none", cursor: "pointer", fontFamily: "inherit",
-              color: "white", fontSize: "13px", fontWeight: 600,
-              boxShadow: "0 4px 12px rgba(190,24,93,0.3)",
-            }}
-          >
-            Về Danh sách Nhiệm vụ
-            <ChevronRight size={14} />
-          </button>
-        </div>
-      </div>
-
-      {/* Summary Stats */}
-      <div className="grid grid-cols-4 gap-4">
-        {[
-          { label: "Tổng báo cáo", value: totalCount, icon: FileSpreadsheet, color: "#3B82F6", bg: "#EFF6FF", border: "#93C5FD" },
-          { label: "Hợp lệ", value: passCount, icon: CheckCircle, color: "#10B981", bg: "#ECFDF5", border: "#6EE7B7" },
-          { label: "Cảnh báo", value: warnCount, icon: AlertTriangle, color: "#F59E0B", bg: "#FFFBEB", border: "#FCD34D" },
-          { label: "Lỗi", value: failCount, icon: XCircle, color: "#EF4444", bg: "#FEF2F2", border: "#FCA5A5" },
-        ].map(({ label, value, icon: Icon, color, bg, border }) => (
-          <div key={label} style={{
-            background: bg, borderRadius: 16, padding: "16px 20px",
-            border: `1px solid ${border}`, display: "flex", alignItems: "center", gap: 14,
-          }}>
-            <div style={{ width: 40, height: 40, borderRadius: 10, background: "white", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Icon size={20} style={{ color }} />
-            </div>
-            <div>
-              <div style={{ color, fontWeight: 800, fontSize: "28px", lineHeight: 1 }}>{value}</div>
-              <div style={{ color, fontSize: "13px", opacity: 0.8 }}>{label}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* AI Summary */}
-      {validationResult?.aiSummary && (
-        <div style={{ background: "linear-gradient(to right, #FDF2F8, white)", borderRadius: 16, padding: 24, border: "1px solid #F9A8D4", boxShadow: "0 2px 10px rgba(236,72,153,0.05)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-            <Sparkles size={18} style={{ color: "#EC4899" }} />
-            <h3 style={{ color: "#BE185D", fontWeight: 700, fontSize: "16px" }}>AI Nhận xét Tổng thể</h3>
-          </div>
-          <p style={{ color: "#374151", fontSize: "14px", lineHeight: 1.6, whiteSpace: "pre-line" }}>
-            {validationResult.aiSummary}
+          <h1 className="text-2xl font-bold text-gray-900">Kết quả Phân tích</h1>
+          <p className="text-sm text-gray-500">
+            {validationResult?.isFile ? `File: ${validationResult.fileName}` : `Nhiệm vụ: ${validationResult?.taskTitle || 'Unknown'}`}
           </p>
         </div>
-      )}
+        <button
+          onClick={() => { setPhase("select"); setSelectedFile(null); setSelectedTaskId(null); }}
+          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50"
+        >
+          <RefreshCw size={16} /> Quay lại
+        </button>
+      </div>
 
-      {/* Cross Report Warnings */}
-      {validationResult?.crossReportWarnings && validationResult.crossReportWarnings.length > 0 && (
-        <div style={{ background: "#FFFBEB", borderRadius: 16, padding: 20, border: "1px solid #FCD34D" }}>
-           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-            <AlertOctagon size={18} style={{ color: "#D97706" }} />
-            <h3 style={{ color: "#92400E", fontWeight: 700, fontSize: "15px" }}>Cảnh báo Toàn nhiệm vụ (Cross-report)</h3>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {validationResult.crossReportWarnings.map((w: any, i: number) => (
-              <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                <div style={{ marginTop: 2 }}><AlertTriangle size={14} style={{ color: "#F59E0B" }} /></div>
-                <div>
-                  <span style={{ fontWeight: 600, fontSize: "13px", color: "#B45309" }}>{w.hamletName}: </span>
-                  <span style={{ fontSize: "13px", color: "#92400E" }}>{w.message}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-6">
-        {/* Issues List */}
-        <div style={{ background: "white", borderRadius: 20, padding: 24, boxShadow: "0 1px 8px rgba(0,0,0,0.06)", border: "1px solid #F3F4F6", gridColumn: "span 2" }}>
-          <h3 style={{ color: "#111827", fontWeight: 700, fontSize: "15px", marginBottom: 16 }}>
-            Chi tiết Vấn đề Từng Báo cáo
-          </h3>
-          
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {validationResult?.reports.map((report: any, i: number) => {
-              if (report.status === "VALID") return null;
-              
-              const isError = report.status === "INVALID";
-              return (
-                <div key={i} style={{
-                  padding: "16px", borderRadius: 12,
-                  background: isError ? "#FEF2F2" : "#FFFBEB",
-                  border: `1px solid ${isError ? "#FCA5A5" : "#FCD34D"}`,
-                }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      {isError ? <XCircle size={16} style={{ color: "#EF4444" }} /> : <AlertTriangle size={16} style={{ color: "#F59E0B" }} />}
-                      <span style={{ fontWeight: 700, fontSize: "14px", color: "#111827" }}>Báo cáo: {report.hamletName}</span>
-                    </div>
-                    <span style={{ fontSize: "12px", padding: "2px 8px", borderRadius: 6, background: "white", fontWeight: 600, border: `1px solid ${isError ? "#FCA5A5" : "#FCD34D"}`, color: isError ? "#EF4444" : "#F59E0B" }}>
-                      Điểm: {report.score}/100
-                    </span>
-                  </div>
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {report.errors?.map((err: any, idx: number) => (
-                      <div key={`err-${idx}`} style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                         <div style={{ marginTop: 2, flexShrink: 0 }}><XCircle size={12} style={{ color: "#EF4444" }} /></div>
-                         <p style={{ color: "#991B1B", fontSize: "13px" }}>
-                           <span style={{ fontWeight: 600 }}>{err.field}: </span>{err.message}
-                         </p>
-                      </div>
-                    ))}
-                    {report.warnings?.map((warn: any, idx: number) => (
-                      <div key={`warn-${idx}`} style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                         <div style={{ marginTop: 2, flexShrink: 0 }}><AlertTriangle size={12} style={{ color: "#F59E0B" }} /></div>
-                         <p style={{ color: "#92400E", fontSize: "13px" }}>
-                           <span style={{ fontWeight: 600 }}>{warn.field}: </span>{warn.message}
-                         </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            
-            {(!validationResult?.reports || validationResult.reports.every((r: any) => r.status === "VALID")) && (
-               <div style={{ padding: 24, textAlign: "center", color: "#10B981", background: "#ECFDF5", borderRadius: 12, border: "1px dashed #6EE7B7" }}>
-                 Tất cả báo cáo đều hợp lệ. Không có vấn đề nào được tìm thấy.
-               </div>
-            )}
-          </div>
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+          <Brain className="text-pink-600" /> Nhận xét từ AI
+        </h3>
+        <div className="p-4 bg-pink-50 rounded-xl border border-pink-100 text-gray-800 text-sm whitespace-pre-line leading-relaxed">
+          {validationResult?.aiSummary || validationResult?.summary || "Không có nhận xét chi tiết cho mục này. Dữ liệu có vẻ bình thường hoặc chưa thể phân tích sâu."}
         </div>
       </div>
+      
+      {validationResult?.reports && validationResult.reports.length > 0 && (
+         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mt-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+              <AlertOctagon className="text-amber-500" /> Vấn đề phát hiện ({validationResult.reports.length})
+            </h3>
+            <div className="space-y-4">
+               {validationResult.reports.map((report: any, i: number) => {
+                  const hamlet = report.hamletName || '';
+                  
+                  // Status-based styles and severity badges
+                  let customBgClass = "bg-white border-gray-100";
+                  let severityBadge = null;
+                  
+                  if (report.status === "INVALID") {
+                     customBgClass = "bg-red-50 border-red-100";
+                     severityBadge = <span className="px-2 py-0.5 text-xs font-semibold rounded bg-red-100 text-red-700">🔴 Lỗi</span>;
+                  } else if (report.status === "WARNING") {
+                     customBgClass = "bg-amber-50 border-amber-100";
+                     severityBadge = <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-100 text-amber-700">🟡 Cảnh báo</span>;
+                  } else if (report.status === "VALID") {
+                     customBgClass = "bg-green-50 border-green-100";
+                     severityBadge = <span className="px-2 py-0.5 text-xs font-semibold rounded bg-green-100 text-green-700">🟢 Hợp lệ</span>;
+                  }
+
+                  return (
+                     <div key={i} className={`p-4 rounded-xl border ${customBgClass}`}>
+                        <div className="flex items-center justify-between mb-2">
+                           <div className="font-semibold text-gray-900 text-sm">Báo cáo: {hamlet || 'Không rõ'}</div>
+                           {severityBadge}
+                        </div>
+                        {report.errors?.map((e: any, idx: number) => (
+                           <div key={idx} className="text-sm text-red-600 flex items-start gap-2 mb-1">
+                              <XCircle size={16} className="mt-0.5 flex-shrink-0" /> 
+                              <span><span className="font-semibold">{e.field || 'Lỗi'}:</span> {e.message}</span>
+                           </div>
+                        ))}
+                        {report.warnings?.map((w: any, idx: number) => (
+                           <div key={idx} className="text-sm text-amber-700 flex items-start gap-2 mb-1">
+                              <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" /> 
+                              <span><span className="font-semibold">{w.field || 'Cảnh báo'}:</span> {w.message}</span>
+                           </div>
+                        ))}
+                     </div>
+                  );
+               })}
+            </div>
+         </div>
+      )}
+
+      {/* Real AI Evaluation Box at the end */}
+      {validationResult && !validationResult.isFile && (
+         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mt-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+              <Brain className="text-pink-600" /> THỐNG KÊ CHI TIẾT
+            </h3>
+            
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+              <div className="bg-gray-50 border border-gray-100 rounded-2xl p-4 text-center">
+                <div className="text-xs font-medium text-gray-500 uppercase tracking-wider">Tổng báo cáo</div>
+                <div className="text-3xl font-extrabold text-gray-900 mt-2">{validationResult.totalReports || 0}</div>
+              </div>
+              <div className="bg-green-50 border border-green-100 rounded-2xl p-4 text-center">
+                <div className="text-xs font-medium text-green-600 uppercase tracking-wider">Hợp lệ</div>
+                <div className="text-3xl font-extrabold text-green-700 mt-2">{validationResult.validCount || 0}</div>
+              </div>
+              <div className="bg-rose-50 border border-rose-100 rounded-2xl p-4 text-center">
+                <div className="text-xs font-medium text-rose-600 uppercase tracking-wider">Số báo cáo lỗi</div>
+                <div className="text-3xl font-extrabold text-rose-700 mt-2">{validationResult.errorCount || 0}</div>
+              </div>
+              <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4 text-center">
+                <div className="text-xs font-medium text-amber-600 uppercase tracking-wider">Có cảnh báo</div>
+                <div className="text-3xl font-extrabold text-amber-700 mt-2">{validationResult.warningCount || 0}</div>
+              </div>
+            </div>
+
+            <div className="bg-pink-50 border border-pink-100 rounded-xl p-4 flex items-start gap-3">
+              <Sparkles className="text-pink-600 mt-0.5 flex-shrink-0" size={18} />
+              <div>
+                <span className="font-bold text-gray-950 text-sm">Khuyến nghị:</span>
+                <p className="text-sm text-gray-700 mt-1">
+                   {validationResult.errorCount > 0 
+                      ? "Cần chỉnh sửa các lỗi bắt buộc trước khi phê duyệt báo cáo."
+                      : "Dữ liệu hợp lệ, có thể tiến hành phê duyệt hoặc tổng hợp."}
+                </p>
+              </div>
+            </div>
+         </div>
+      )}
     </div>
   );
 }

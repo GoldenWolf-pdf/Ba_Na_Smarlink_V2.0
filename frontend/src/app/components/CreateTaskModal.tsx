@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { API_BASE_URL } from "@/config/api";
 import { X, Calendar, Users, Bell, ChevronDown, Plus, Trash2, GripVertical, Type, Hash, CalendarDays, ListChecks, ToggleLeft, Upload, Info, File as FileIcon } from "lucide-react";
 
 interface CreateTaskModalProps {
@@ -43,7 +44,7 @@ export function CreateTaskModal({ taskToEdit, onSuccess, onClose }: CreateTaskMo
     const fetchHamlets = async () => {
       try {
         const token = localStorage.getItem("access_token");
-        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/report-tasks/hamlets`, {
+        const res = await fetch(`${API_BASE_URL}/api/report-tasks/hamlets`, {
           headers: { "Authorization": `Bearer ${token}` }
         });
         if (res.ok) {
@@ -132,7 +133,7 @@ export function CreateTaskModal({ taskToEdit, onSuccess, onClose }: CreateTaskMo
     };
 
     const token = localStorage.getItem("access_token");
-    const url = taskToEdit ? `${import.meta.env.VITE_API_BASE_URL}/api/report-tasks/${taskToEdit.id}` : `${import.meta.env.VITE_API_BASE_URL}/api/report-tasks`;
+    const url = taskToEdit ? `${API_BASE_URL}/api/report-tasks/${taskToEdit.id}` : `${API_BASE_URL}/api/report-tasks`;
     const method = taskToEdit ? "PUT" : "POST";
 
     try {
@@ -153,7 +154,7 @@ export function CreateTaskModal({ taskToEdit, onSuccess, onClose }: CreateTaskMo
           const formData = new FormData();
           formData.append("file", selectedFile);
           
-          const uploadRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/report-tasks/${taskId}/attachments`, {
+          const uploadRes = await fetch(`${API_BASE_URL}/api/report-tasks/${taskId}/attachments`, {
             method: "POST",
             headers: { "Authorization": `Bearer ${token}` },
             body: formData

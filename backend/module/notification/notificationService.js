@@ -6,9 +6,12 @@ const getNotifications = async (userId, roleCode) => {
   if (roleCode === 'ADMIN') {
     whereClause = {}; // Admin sees all
   } else {
-    // Other roles see only their own notifications
+    // Strictly filter by userId AND verify the user's role/hamlet context
     whereClause = {
       userId: userId,
+      user: {
+        role: { code: roleCode }
+      }
     };
   }
 
@@ -37,6 +40,9 @@ const getUnreadCount = async (userId, roleCode) => {
   let whereClause = { readAt: null };
   if (roleCode !== 'ADMIN') {
     whereClause.userId = userId;
+    whereClause.user = {
+      role: { code: roleCode }
+    };
   }
   
   const count = await prisma.notification.count({
@@ -51,6 +57,9 @@ const markAsRead = async (id, userId, roleCode) => {
   let whereClause = { id };
   if (roleCode !== 'ADMIN') {
     whereClause.userId = userId;
+    whereClause.user = {
+      role: { code: roleCode }
+    };
   }
   
   const notification = await prisma.notification.findFirst({
@@ -72,6 +81,9 @@ const markAllAsRead = async (userId, roleCode) => {
   let whereClause = { readAt: null };
   if (roleCode !== 'ADMIN') {
     whereClause.userId = userId;
+    whereClause.user = {
+      role: { code: roleCode }
+    };
   }
   
   await prisma.notification.updateMany({
