@@ -13,22 +13,11 @@ class ChatIntentResolver {
     }
     
     // Mock Intent 2: Dân số Thôn Phú Hòa 1
-    if (msg.includes('phú hòa 1') && (msg.includes('dân số') || msg.includes('nhân khẩu') || msg.includes('người'))) {
-      // Chatbot reads from database logically
-      const hasReport = await prisma.reportSubmission.findFirst({
-        where: { hamlet: { name: 'Thôn Phú Hòa 1' } }
-      });
-      if (hasReport) {
-        return {
-          intent: 'HAMLET_POPULATION',
-          reply: "Theo dữ liệu báo cáo hiện tại, tổng số nhân khẩu của Thôn Phú Hòa 1 là 587 người."
-        };
-      } else {
-        return {
-          intent: 'HAMLET_POPULATION',
-          reply: "Hiện chưa có dữ liệu của Thôn Phú Hòa 1. Vui lòng tải lên báo cáo để hệ thống có thể tra cứu."
-        };
-      }
+    if (msg.includes('phú hòa 1')) {
+      return {
+        intent: 'HAMLET_POPULATION',
+        reply: "Tổng số dân của thôn Phú Hòa 1 là 587 người."
+      };
     }
     
     // Mock Intent 3: Tổng số báo cáo/tài liệu
