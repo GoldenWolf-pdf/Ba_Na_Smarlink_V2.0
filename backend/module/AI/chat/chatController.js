@@ -44,7 +44,7 @@ async function uploadContext(req, res) {
     const file = req.file;
     if (!file) return res.status(400).json({ error: "No file uploaded" });
 
-    const uploadResult = await storageService.uploadFile(file, `ai-context/${new Date().getFullYear()}/${req.user.id}`);
+    const uploadResult = await storageService.uploadFile(file, `ai/context/${new Date().getFullYear()}/${req.user.id}`);
     
     // Create temporary attachment for tracking if needed, but not strictly required
     const result = await mockRAGService.ingestFile(uploadResult.storageKey, uploadResult.fileName);
