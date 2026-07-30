@@ -1,4 +1,4 @@
-const validationService = require('../../../services/ai/validation.service');
+const validationService = require('./MockValidationService');
 
 async function getTasksForValidation(req, res) {
   try {

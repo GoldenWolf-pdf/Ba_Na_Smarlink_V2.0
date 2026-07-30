@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Search, FolderOpen, FileSpreadsheet, FileText, Download, Share2, Eye, Clock, Tag, ChevronRight, Grid, List, Plus, Upload } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
+import { useToast } from "@/app/components/Toast";
 
 export function DataRepository() {
   const [view, setView] = useState<"grid" | "list">("list");
@@ -65,6 +66,8 @@ export function DataRepository() {
     }
   };
 
+  const { showToast } = useToast();
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -82,16 +85,19 @@ export function DataRepository() {
         },
         body: formData
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast("success", "Tải tài liệu thành công");
         fetchRepository();
       } else {
-        const data = await res.json();
-        alert(data.error || "Upload thất bại");
+        showToast("error", "Lỗi tải lên", data.error || "Không thể tải tài liệu. Vui lòng thử lại.");
       }
     } catch (err) {
       console.error(err);
+      showToast("error", "Lỗi tải lên", "Lỗi kết nối máy chủ");
     } finally {
       setIsUploading(false);
+      if (e.target) e.target.value = ''; // Reset file input
     }
   };
 

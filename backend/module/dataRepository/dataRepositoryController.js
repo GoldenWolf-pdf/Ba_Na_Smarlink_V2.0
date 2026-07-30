@@ -34,16 +34,25 @@ const getFiles = async (req, res) => {
 
 const uploadFile = async (req, res) => {
   try {
-    const { folderId } = req.body;
+    let { folderId } = req.body;
+    if (folderId === 'null' || folderId === 'undefined' || folderId === '') {
+      folderId = null;
+    }
+    
     const file = req.file;
     if (!file) {
-      return res.status(400).json({ error: 'No file uploaded' });
+      return res.status(400).json({ success: false, error: 'No file uploaded' });
     }
+    
     const attachment = await dataRepositoryService.uploadFile(req.user, file, folderId);
-    res.status(201).json({ attachment });
+    res.status(201).json({ 
+      success: true, 
+      message: 'Upload successful', 
+      data: attachment 
+    });
   } catch (error) {
     console.error('Error uploading file:', error);
-    res.status(400).json({ error: error.message || 'Server error' });
+    res.status(400).json({ success: false, error: error.message || 'Server error' });
   }
 };
 

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { API_BASE_URL } from "@/config/api";
-import { Bot, Send, Copy, Lightbulb, Sparkles, Folder, File, X, Search, FileText, Image as ImageIcon } from "lucide-react";
+import { Bot, Send, Copy, Lightbulb, Sparkles, Folder, File, X, Search, FileText, Image as ImageIcon, Paperclip } from "lucide-react";
+import { useToast } from "@/app/components/Toast";
 
 const suggestions = [
   "Thôn nào chưa nộp báo cáo?",
@@ -23,6 +24,7 @@ export function AIChatbot() {
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
+  const { showToast } = useToast();
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -271,8 +273,8 @@ export function AIChatbot() {
         <div className="p-4 sm:px-6 sm:py-4 border-t flex-shrink-0" style={{ borderColor: "#E5E7EB", background: "white" }}>
           <div className="flex items-end gap-3 max-w-4xl mx-auto relative">
             <label className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center flex-shrink-0 transition-all hover:bg-gray-200 cursor-pointer" style={{ background: "#F3F4F6", color: "#6B7280" }} title="Tải tài liệu lên từ máy">
-              <span className="text-xl font-bold">+</span>
-              <input type="file" className="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx" onChange={async (e) => {
+              <Paperclip size={20} />
+              <input type="file" className="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
                 setIsLoading(true);
@@ -285,13 +287,20 @@ export function AIChatbot() {
                     headers: { "Authorization": `Bearer ${token}` },
                     body: formData
                   });
-                  if (res.ok) {
-                    const data = await res.json();
-                    setMessages(prev => [...prev, { role: "ai", text: `Đã nạp thành công tài liệu: **${file.name}** (${data.result.chunks} chunks). Bạn có thể hỏi bất kỳ thông tin nào về tài liệu này!`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
+                  const data = await res.json();
+                  if (res.ok && data.success) {
+                    showToast("success", "Tải tài liệu thành công");
+                    setMessages(prev => [...prev, { role: "ai", text: `Đã nạp thành công tài liệu: **${file.name}**. Bạn có thể hỏi bất kỳ thông tin nào về tài liệu này!`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
                   } else {
-                    alert("Lỗi khi tải tài liệu lên.");
+                    showToast("error", "Không thể tải tài liệu. Vui lòng thử lại.");
                   }
-                } catch(err) { console.error(err); } finally { setIsLoading(false); }
+                } catch(err) { 
+                  console.error(err); 
+                  showToast("error", "Không thể tải tài liệu. Vui lòng thử lại.");
+                } finally { 
+                  setIsLoading(false);
+                  if (e.target) e.target.value = ''; 
+                }
               }} />
             </label>
             <button 

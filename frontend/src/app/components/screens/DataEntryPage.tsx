@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { API_BASE_URL } from "@/config/api";
+import { useToast } from "@/app/components/Toast";
 import {
   ChevronLeft,
   Save,
@@ -139,6 +140,7 @@ function FloatingToolbar({ position, onHighlight, onQuickFill, onComment, isHigh
 }
 
 export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
+  const { showToast } = useToast();
   const [fields, setFields] = useState<FieldValue[]>(initialFields);
   const [search, setSearch] = useState("");
   const [filterTab, setFilterTab] = useState<FilterTab>("all");
@@ -248,7 +250,7 @@ export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
         })
       });
       if (res.ok) {
-        alert(isSubmit ? "Đã nộp báo cáo!" : "Đã lưu nháp!");
+        showToast("success", isSubmit ? "Đã nộp báo cáo!" : "Đã lưu nháp!");
         if (isSubmit) {
           localStorage.removeItem(`draft_${taskId}`);
           onNavigate("tasks");
@@ -268,10 +270,10 @@ export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
         }
       } else {
         const err = await res.json();
-        alert(err.error || "Có lỗi xảy ra");
+        showToast("error", err.error || "Có lỗi xảy ra");
       }
     } catch (error) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("error", "Lỗi kết nối máy chủ");
     }
   };
 
@@ -685,16 +687,16 @@ export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
                     headers: { "Authorization": `Bearer ${token}` },
                     body: formData
                   });
-                  if (res.ok) {
-                    const data = await res.json();
-                    newUploaded.push({ id: data.id, name: data.fileName });
+                  const data = await res.json();
+                  if (res.ok && data.success) {
+                    newUploaded.push({ id: data.data.id, name: data.data.fileName });
+                    showToast("success", "Tải file đính kèm thành công");
                   } else {
-                    const err = await res.json();
-                    alert(`Lỗi khi tải lên ${file.name}: ${err.error}`);
+                    showToast("error", data.error || `Lỗi khi tải lên ${file.name}`);
                   }
                 } catch (err) {
                   console.error(err);
-                  alert(`Lỗi kết nối khi tải lên ${file.name}`);
+                  showToast("error", `Lỗi kết nối khi tải lên ${file.name}`);
                 }
               }
               
@@ -729,13 +731,14 @@ export function DataEntryPage({ onNavigate, taskId }: DataEntryPageProps) {
                         });
                         if (res.ok) {
                           setUploadedFiles((prev) => prev.filter((f) => f.id !== file.id));
+                          showToast("success", "Xóa file thành công");
                         } else {
                           const err = await res.json();
-                          alert(`Lỗi khi xóa file: ${err.error}`);
+                          showToast("error", `Lỗi khi xóa file: ${err.error}`);
                         }
                       } catch (err) {
                         console.error(err);
-                        alert("Lỗi kết nối khi xóa file");
+                        showToast("error", "Lỗi kết nối khi xóa file");
                       }
                     }}
                     style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}

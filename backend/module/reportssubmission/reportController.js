@@ -44,14 +44,14 @@ const uploadAttachment = async (req, res) => {
     const file = req.file;
 
     if (!file) {
-      return res.status(400).json({ error: 'Không tìm thấy file tải lên.' });
+      return res.status(400).json({ success: false, error: 'Không tìm thấy file tải lên.' });
     }
 
     const attachment = await reportService.uploadAttachment(taskId, req.user, file);
-    res.status(201).json(attachment);
+    res.status(201).json({ success: true, message: 'Upload successful', data: attachment });
   } catch (error) {
     console.error('Lỗi khi upload file:', error);
-    res.status(400).json({ error: error.message || 'Lỗi server' });
+    res.status(400).json({ success: false, error: error.message || 'Lỗi server' });
   }
 };
 

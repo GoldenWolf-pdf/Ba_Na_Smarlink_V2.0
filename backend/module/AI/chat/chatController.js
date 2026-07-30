@@ -1,6 +1,6 @@
-const { handleChat } = require('../../../services/ai/chat.service');
+const mockChatbotService = require('./MockChatbotService');
 const prisma = require('../../../config/prisma');
-const rag = require('../chatbot/rag');
+const mockRAGService = require('./MockRAGService');
 const storageService = require('../../../services/storage.service');
 
 async function sendMessage(req, res) {
@@ -15,7 +15,7 @@ async function sendMessage(req, res) {
       return res.status(400).json({ error: "Message is required" });
     }
 
-    const result = await handleChat(userId, message, sessionId);
+    const result = await mockChatbotService.handleChat(userId, message, sessionId);
     return res.status(200).json(result);
   } catch (error) {
     console.error("Error in chat sendMessage:", error);
@@ -31,7 +31,7 @@ async function ingestContext(req, res) {
     const attachment = await prisma.attachment.findUnique({ where: { id: attachmentId } });
     if (!attachment) return res.status(404).json({ error: "Attachment not found" });
 
-    const result = await rag.ingestFile(attachment.storageKey, attachment.fileName);
+    const result = await mockRAGService.ingestFile(attachment.storageKey, attachment.fileName);
     return res.status(200).json({ success: true, result });
   } catch (error) {
     console.error("Error in ingestContext:", error);
@@ -47,7 +47,7 @@ async function uploadContext(req, res) {
     const uploadResult = await storageService.uploadFile(file, `ai-context/${new Date().getFullYear()}/${req.user.id}`);
     
     // Create temporary attachment for tracking if needed, but not strictly required
-    const result = await rag.ingestFile(uploadResult.storageKey, uploadResult.fileName);
+    const result = await mockRAGService.ingestFile(uploadResult.storageKey, uploadResult.fileName);
     
     return res.status(200).json({ success: true, result });
   } catch (error) {
